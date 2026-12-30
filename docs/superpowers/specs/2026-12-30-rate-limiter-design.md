@@ -1,6 +1,6 @@
 # Rate limiter POC: design
 
-Date: 2026-12-30 · Status: draft for approval · Owner: Nikos Atsaros
+Date: 2026-12-30 · Status: approved 2026-12-30 · Owner: Nikos Atsaros
 
 ## 1. Intent
 
@@ -331,7 +331,7 @@ own train folder. The four algorithms are not such a switch: `algorithm` is a no
 - From v1 on, each stage is a Specter story built by the factory (0.18.0), with a $10 limit per story. A stage can be more than one story: my
   estimate is 8 in all (v3 and v5 two each, v1 two, v2 and v4 one), so at most $80 if every story used its whole limit. Load runs are done by hand on the Mac.
 
-## 11. Calls made for you to confirm
+## 11. Calls confirmed with the design
 
 1. The limiter is a separate decision service behind nginx, not a filter or a Java gateway (§4).
 2. Fixed window first, because its two flaws (the second instance, the window edge) are what v2 and v3 fix.
