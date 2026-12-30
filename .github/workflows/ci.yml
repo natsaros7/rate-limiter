@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Build and verify
+        run: TZ=UTC ./mvnw -B -ntp clean verify
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-reports
+          path: |
+            **/target/surefire-reports/**
+            **/target/failsafe-reports/**
+
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COMPOSE_PROFILES: observability
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Start the stack from the working tree
+        run: scripts/stack-up.sh local
+
+      - name: Smoke test and observability check
+        run: scripts/smoke.sh && scripts/obs-check.sh
+
+      - name: Container logs
+        if: failure()
+        run: docker compose ls -q | xargs -I{} docker compose -p {} logs --tail 100
+
+  # a pull request that adds a train starts exactly the images the train pins
+  train:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read # a first push to GHCR creates the package private
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - id: find
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          trains=$(git diff --name-only --diff-filter=A "$BASE...HEAD" -- 'releases/2*/train.env' | xargs -r -n1 dirname | tr '\n' ' ')
+          echo "trains=$trains" >> "$GITHUB_OUTPUT"
+          echo "trains added: ${trains:-none}"
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: steps.find.outputs.trains != ''
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Start and smoke test each added train
+        if: steps.find.outputs.trains != ''
+        env:
+          TRAINS: ${{ steps.find.outputs.trains }}
+        run: |
+          for t in $TRAINS; do
+            scripts/stack-up.sh "$t"
+            scripts/smoke.sh
+            scripts/stack-down.sh
+          done

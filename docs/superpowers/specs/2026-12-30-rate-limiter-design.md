@@ -61,7 +61,7 @@ here is measured on **two axes: cost** (latency, CPU) **and correctness** (how m
 
 ```mermaid
 flowchart LR
-    client([client]) -->|":8080"| edge["edge (nginx)<br/>asks, then enforces"]
+    client([client]) -->|":8083"| edge["edge (nginx)<br/>asks, then enforces"]
     edge -->|"1. may this pass?"| l1["limiter-service #1"]
     edge -.->|"round robin"| l2["limiter-service #2"]
     edge -->|"2. yes: forward"| api["demo-api<br/>(nginx, fixed answer)"]
@@ -268,8 +268,8 @@ sequenceDiagram
 
 ## 7. Load and correctness tests
 
-- Same k6 suite, validity rules and journal as the shortener: `load`, `stress`, `breakpoint` (until p95 > 50 ms or unexpected
-  errors > 1%), `spike`, `soak` (milestones only). 200 and 429 are both expected answers and are reported apart.
+- Same k6 suite, validity rules and journal as the shortener: `load`, `stress`, `breakpoint` (until p95 > 50 ms or 100 failed
+  requests, the series' rule), `spike`, `soak` (milestones only). 200 and 429 are both expected answers and are reported apart.
 - 10,000 clients with skewed popularity. Two rule sets: `roomy` (almost nobody is limited, for latency and the knee) and `tight` (many are, for correctness).
 - **Correctness under load:** with the `tight` rules, clients send well over their limit for a run of length D. Let through per client is
   compared with the most the rule allows over D: `limit × windows started` for the fixed window, `burst + limit × D / window` for the
@@ -304,8 +304,8 @@ rate-limiter/
   docs/adr/  docs/load/  docs/superpowers/
 ```
 
-Versioning, trains, images (`ghcr.io/natsaros7/rate-limiter-limiter-service:<semver>`) and release automation are the
-shortener's, unchanged (its design spec §8). There are no events, so there is no `contracts` module. An old stage runs from its
+Versioning, trains, images (`ghcr.io/natsaros7/rate-limiter-limiter-service:<semver>`) are the shortener's
+(its design spec §8). The release steps are run by a script, not by workflows (ADR 0004). There are no events, so there is no `contracts` module. An old stage runs from its
 own train folder. The four algorithms are not such a switch: `algorithm` is a normal setting of a rule.
 
 ## 9. Decisions to record as ADRs
@@ -315,10 +315,11 @@ own train folder. The four algorithms are not such a switch: `algorithm` is a no
 | 0001 | Monorepo with release trains (from the skeleton) | v1 |
 | 0002 | A decision service behind the edge, and how its answers map to 429, pass and refuse | v1 |
 | 0003 | Who the client is, and which headers are trusted | v1 |
-| 0004 | `INCREX` decides in one atomic step, Redis owns the clock; Lua and `INCR` + `EXPIRE` rejected | v2 |
-| 0005 | The default algorithm, from the measured comparison | v3 |
-| 0006 | Failure setting per rule, time budget and breaker | v4 |
-| 0007 | Shards, local denial and leases, with the accepted inaccuracy | v5 |
+| 0004 | A script runs the release steps (from the skeleton) | v1 |
+| 0005 | `INCREX` decides in one atomic step, Redis owns the clock; Lua and `INCR` + `EXPIRE` rejected | v2 |
+| 0006 | The default algorithm, from the measured comparison | v3 |
+| 0007 | Failure setting per rule, time budget and breaker | v4 |
+| 0008 | Shards, local denial and leases, with the accepted inaccuracy | v5 |
 
 ## 10. Quality gates and operations
 
@@ -343,7 +344,7 @@ own train folder. The four algorithms are not such a switch: `algorithm` is a no
 ## 12. Left to the builder
 
 - Exact limits of the two rule sets, k6 rates and the recorded traffic files.
-- Breaker library or a small hand-written one (decided in ADR 0006), thresholds, and pause length.
+- Breaker library or a small hand-written one (decided in ADR 0007), thresholds, and pause length.
 - Lease size and how it shrinks; 20 tokens and 1 s are starting points.
 - Eviction of in-memory counters, and the Redis Cluster setup script for compose.
 
