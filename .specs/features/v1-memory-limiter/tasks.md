@@ -8,7 +8,7 @@
 
 Deploy impact: first compose stack and first limiter-service image; the train job gets its first real train.
 
-- [ ] 1 **ArchUnit rules.** By hand, outside the factory (guarded path); ADRs 0002 and 0003 are written with this spec. `ArchitectureTest` with the skeleton's rules for this package. Gate: S1, G1 · after: none — [REQ-MEM-04] [REQ-MEM-06] [REQ-MEM-07]
+- [x] 1 **ArchUnit rules.** By hand, outside the factory (guarded path); ADRs 0002 and 0003 are written with this spec. `ArchitectureTest` with the skeleton's rules for this package; each one applies from the first class in its layer, so later tasks never edit this file. Gate: S1, G1 · after: none — [REQ-MEM-04] [REQ-MEM-06] [REQ-MEM-07]
 - [ ] 2 **Domain: rules, clients, fixed window.** `Rule`, `RuleBook`, `ClientId`, `Decision`, `FixedWindow` with unit and property tests. Gate: S1, G1 · after: 1 — [REQ-MEM-01] [REQ-MEM-03] [REQ-MEM-05] [REQ-MEM-12]
 - [ ] 3 **In-memory store.** `QuotaStore` port and `InMemoryQuotaStore` with sweep and cap; the many-threads test. Gate: S1, G1 · after: 2 — [REQ-MEM-02] [REQ-MEM-11]
 - [ ] 4 **Client lookup and configuration.** `ClientResolver`, `LimiterProperties`, default rules in `application.yml`. Gate: S1, G1 · after: 2 — [REQ-MEM-04] [REQ-MEM-12]
