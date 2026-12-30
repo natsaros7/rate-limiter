@@ -21,11 +21,11 @@ Base package `org.poc.ratelimiter.limiter`.
 | `domain/FixedWindow` | Pure function `(state or none, rule, now)` to `(new state, Decision)`. State is `count` and `endsAt`. No clock, no Spring [REQ-MEM-01] |
 | `domain/RuleBook` | Finds the rule for a path and plan; checks the whole set at construction [REQ-MEM-03] [REQ-MEM-12] |
 | `application/CheckService` | Implements `port/in/CheckQuota`: rule, then client, then store |
-| `application/ClientResolver` | Known key gives key and plan, anything else gives the IP and the free plan. Known keys: `demo-` plus five digits from 00001 to the configured count; the first `pro-count` are `pro` [REQ-MEM-04] |
+| `application/ClientResolver` | Known key gives key and plan, anything else gives the IP and the free plan. Known keys: `demo-` plus five digits from 00001 to `limiter.demo-key-count`; those numbered up to `limiter.pro-key-count` are `pro`. As shipped, `demo-00001` to `demo-01000` are pro and `demo-01001` to `demo-10000` are free [REQ-MEM-04] |
 | `application/port/out/QuotaStore` | `Decision tryAcquire(Rule, ClientId)`. Throws `QuotaUnavailableException` when it cannot count |
 | `adapter/out/memory/InMemoryQuotaStore` | `ConcurrentHashMap` keyed by rule id and client; `compute` makes read, decide and write one step per key. Time from an injected `InstantSource`. `@Scheduled` sweep every 10 s. When full: sweep once, then throw [REQ-MEM-02] [REQ-MEM-11] |
 | `adapter/in/web/CheckController` | `GET /internal/check`, headers `X-Original-Path`, `X-Client-IP`, `X-Api-Key`. 204, 403, or 500 through the exception handler; a missing or invalid `X-Client-IP` is 400 [REQ-MEM-06] |
-| `config/LimiterProperties` | `@ConfigurationProperties("limiter")`: rules, demo key counts, counter cap, sweep interval (`limiter.sweep-interval`, default 10 s) [REQ-MEM-12]. `@EnableScheduling` sits in this package too: without it the sweep never runs [REQ-MEM-11] |
+| `config/LimiterProperties` | `@ConfigurationProperties("limiter")`: rules, `demo-key-count` (`application.yml` sets 10000), `pro-key-count` (`application.yml` sets 1000), `max-counters` (default 100,000), `sweep-interval` (default 10 s). Startup fails, naming the field, when `demo-key-count` is outside 0 to 99999 or `pro-key-count` is outside 0 to `demo-key-count` [REQ-MEM-12]. `@EnableScheduling` sits in this package too: without it the sweep never runs [REQ-MEM-11] |
 | Metrics | `limiter_decisions_total{rule,result}`, counted in the web adapter [REQ-MEM-13] |
 
 Default rules (`application.yml`):
