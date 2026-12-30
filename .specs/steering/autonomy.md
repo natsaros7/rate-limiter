@@ -9,7 +9,7 @@ What agents may do here without a human, and on what evidence. Editing this file
 | Steering | [spec rules](spec-rules.md), [code standards](code-standards.md) | start |
 | Decisions | [decisions](decisions.md), ADRs in [docs/adr](../../docs/adr/) | before a design |
 | Design, all stages | [design spec](../../docs/superpowers/specs/2026-12-30-rate-limiter-design.md) | before a stage spec |
-| Architecture tests | [ArchitectureTest](../../services/limiter-service/src/test/java/org/poc/ratelimiter/limiter/ArchitectureTest.java), [its settings](../../services/limiter-service/src/test/resources/archunit.properties) | before a design |
+| Architecture tests | [ArchitectureTest](../../services/limiter-service/src/test/java/org/poc/ratelimiter/limiter/ArchitectureTest.java), [its settings](../../services/limiter-service/src/test/resources/) | before a design |
 | Measured results | [releases README](../../releases/README.md), [load journal](../../docs/load/README.md) | before a stage spec or a load run |
 | Memory | [lessons](lessons.md) | start |
 

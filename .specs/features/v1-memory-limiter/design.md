@@ -25,7 +25,7 @@ Base package `org.poc.ratelimiter.limiter`.
 | `application/port/out/QuotaStore` | `Decision tryAcquire(Rule, ClientId)`. Throws `QuotaUnavailableException` when it cannot count |
 | `adapter/out/memory/InMemoryQuotaStore` | `ConcurrentHashMap` keyed by rule id and client; `compute` makes read, decide and write one step per key. Time from an injected `InstantSource`. `@Scheduled` sweep every 10 s. When full: sweep once, then throw [REQ-MEM-02] [REQ-MEM-11] |
 | `adapter/in/web/CheckController` | `GET /internal/check`, headers `X-Original-Path`, `X-Client-IP`, `X-Api-Key`. 204, 403, or 500 through the exception handler; a missing or invalid `X-Client-IP` is 400 [REQ-MEM-06] |
-| `config/LimiterProperties` | `@ConfigurationProperties("limiter")`: rules, demo key counts, counter cap [REQ-MEM-12]. `@EnableScheduling` sits in this package too: without it the sweep never runs [REQ-MEM-11] |
+| `config/LimiterProperties` | `@ConfigurationProperties("limiter")`: rules, demo key counts, counter cap, sweep interval (`limiter.sweep-interval`, default 10 s) [REQ-MEM-12]. `@EnableScheduling` sits in this package too: without it the sweep never runs [REQ-MEM-11] |
 | Metrics | `limiter_decisions_total{rule,result}`, counted in the web adapter [REQ-MEM-13] |
 
 Default rules (`application.yml`):
