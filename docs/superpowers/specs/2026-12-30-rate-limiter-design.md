@@ -315,10 +315,11 @@ own train folder. The four algorithms are not such a switch: `algorithm` is a no
 | 0001 | Monorepo with release trains (from the skeleton) | v1 |
 | 0002 | A decision service behind the edge, and how its answers map to 429, pass and refuse | v1 |
 | 0003 | Who the client is, and which headers are trusted | v1 |
-| 0004 | `INCREX` decides in one atomic step, Redis owns the clock; Lua and `INCR` + `EXPIRE` rejected | v2 |
-| 0005 | The default algorithm, from the measured comparison | v3 |
-| 0006 | Failure setting per rule, time budget and breaker | v4 |
-| 0007 | Shards, local denial and leases, with the accepted inaccuracy | v5 |
+| 0004 | A script runs the release steps (from the skeleton) | v1 |
+| 0005 | `INCREX` decides in one atomic step, Redis owns the clock; Lua and `INCR` + `EXPIRE` rejected | v2 |
+| 0006 | The default algorithm, from the measured comparison | v3 |
+| 0007 | Failure setting per rule, time budget and breaker | v4 |
+| 0008 | Shards, local denial and leases, with the accepted inaccuracy | v5 |
 
 ## 10. Quality gates and operations
 
@@ -343,7 +344,7 @@ own train folder. The four algorithms are not such a switch: `algorithm` is a no
 ## 12. Left to the builder
 
 - Exact limits of the two rule sets, k6 rates and the recorded traffic files.
-- Breaker library or a small hand-written one (decided in ADR 0006), thresholds, and pause length.
+- Breaker library or a small hand-written one (decided in ADR 0007), thresholds, and pause length.
 - Lease size and how it shrinks; 20 tokens and 1 s are starting points.
 - Eviction of in-memory counters, and the Redis Cluster setup script for compose.
 

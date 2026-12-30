@@ -1,0 +1,52 @@
+HELP.md
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+### OS / logs ###
+.DS_Store
+*.log
+
+### jqwik ###
+.jqwik-database
+
+### local scratch (sdd ledger, demo notes) ###
+.superpowers/
+
+### load results (k6 summaries) ###
+load/results/
+
+# Python bytecode from the Specter kit scripts (gates.py, spec_lint.py)
+__pycache__/
+
+# release-please, installed by scripts/release.sh
+node_modules/

@@ -1,0 +1,8 @@
+{
+  "name": "release-tools",
+  "private": true,
+  "description": "release-please for scripts/release.sh, with its dependencies locked because it runs with an admin's token",
+  "dependencies": {
+    "release-please": "17.13.1"
+  }
+}

@@ -1,0 +1,53 @@
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "fix"
+      include: "scope"
+    groups:
+      maven-minor-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions-minor-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: npm
+    directory: /scripts/release-please
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: /services/limiter-service
+    schedule:
+      interval: weekly
+    groups:
+      docker-minor-patch:
+        update-types:
+          - minor
+          - patch
+    # Java majors are deliberate LTS moves (java.version, .sdkmanrc, CI), not image bumps.
+    ignore:
+      - dependency-name: eclipse-temurin
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker-compose
+    directory: /releases
+    schedule:
+      interval: weekly
+    groups:
+      compose-minor-patch:
+        update-types:
+          - minor
+          - patch
