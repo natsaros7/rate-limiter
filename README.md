@@ -67,6 +67,7 @@ observability/           Prometheus and Grafana provisioning
 load/                    k6: lib.js is the harness, main.js the traffic
 scripts/                 stack, smoke, load and release scripts
 docs/adr/                architecture decisions
+.specs/                  requirements and specs per stage, start at its README
 docs/load/               load journal and its validity rules
 ```
 
