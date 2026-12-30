@@ -25,7 +25,7 @@ Base package `org.poc.ratelimiter.limiter`.
 | `application/port/out/QuotaStore` | `Decision tryAcquire(Rule, ClientId)`. Throws `QuotaUnavailableException` when it cannot count |
 | `adapter/out/memory/InMemoryQuotaStore` | `ConcurrentHashMap` keyed by rule id and client; `compute` makes read, decide and write one step per key. Time from an injected `InstantSource`. `@Scheduled` sweep every 10 s. When full: sweep once, then throw [REQ-MEM-02] [REQ-MEM-11] |
 | `adapter/in/web/CheckController` | `GET /internal/check`, headers `X-Original-Path`, `X-Client-IP`, `X-Api-Key`. 204, 403, or 500 through the exception handler; a missing or invalid `X-Client-IP` is 400 [REQ-MEM-06] |
-| `config/LimiterProperties` | `@ConfigurationProperties("limiter")`: rules, demo key counts, counter cap [REQ-MEM-12] |
+| `config/LimiterProperties` | `@ConfigurationProperties("limiter")`: rules, demo key counts, counter cap [REQ-MEM-12]. `@EnableScheduling` sits in this package too: without it the sweep never runs [REQ-MEM-11] |
 | Metrics | `limiter_decisions_total{rule,result}`, counted in the web adapter [REQ-MEM-13] |
 
 Default rules (`application.yml`):
@@ -80,6 +80,7 @@ Nothing is stored, so there is no data to migrate or lose beyond the current win
 
 - **Unit:** `FixedWindow` at the exact end of a window, limit 1, time going backwards by a few milliseconds (count stays, window does not grow);
   jqwik over random arrival times.
+- **Sweep:** an IT with a short sweep interval sees an ended window disappear without calling the sweep.
 - **Concurrency:** 32 threads, 10,000 calls, limit 100, a fixed clock: exactly 100 allowed.
 - **Trust boundary:** unknown, blank, very long and non-ASCII keys; a host name instead of an address must not cause a DNS lookup.
 - **Stack (`scripts/smoke.sh`):** under the limit, over the limit, limiter stopped, API errors, forged header, double slash, closed paths.

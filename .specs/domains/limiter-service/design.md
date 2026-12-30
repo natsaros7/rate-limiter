@@ -10,7 +10,7 @@ Java 25, Spring Boot 4.2.0 (webmvc, validation, actuator), Micrometer Prometheus
 
 ## Behaviour
 
-An empty service. The layers `domain/`, `application/`, `adapter/`, `config/` are described in the design spec (`docs/superpowers/specs/2026-12-30-rate-limiter-design.md:146-157`) and enforced by
+An empty service. The layers `domain/`, `application/`, `adapter/`, `config/` are described in the design spec (`docs/superpowers/specs/2026-12-30-rate-limiter-design.md:296-305`) and enforced by
 `services/limiter-service/src/test/java/org/poc/ratelimiter/limiter/ArchitectureTest.java`: a layer's rule applies from the first class in it.
 
 ## Public interface

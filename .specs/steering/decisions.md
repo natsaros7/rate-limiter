@@ -27,4 +27,4 @@ The maintainer asked for this repo to work like url-shortener, so its setup answ
 | D-SETUP-3 | ADRs in `docs/adr/` are the architecture authority and win over the design spec | Same as url-shortener | `steering/spec-rules.md` §4 | | |
 | D-SETUP-4 | The gate rows source `scripts/gate-env.sh`, keep their own exit status, and leave out the observability gate until specter#735 | The same rows run on the Mac and in the factory's gate container | `steering/spec-rules.md` §7 | S1, G1, G3 | |
 | D-SETUP-5 | The spec-sync pre-commit hook blocks code commits without a spec update | Same as url-shortener; agents commit here | `spec-kit.json` | | |
-| D-SETUP-6 | Load runs are done by the maintainer's session on the Mac, every other change after the first task goes through the factory | The factory has no k6 and no `colima ssh` | `features/v1-measure/` | | |
+| D-SETUP-6 | The maintainer's session does the load runs, the published results and every task that edits a guarded file or a shell script; all other tasks go through the factory | The factory has no k6 and no `colima ssh`, and stops at guarded files such as the scripts its gates run | `features/*/tasks.md` | | |
