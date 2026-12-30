@@ -1,8 +1,8 @@
 # v1-memory-limiter Stage v1: one limiter, counts in memory — Design
 
 Risk: medium. A mistake in the edge mapping switches limiting off without any error, and the client lookup is a trust
-boundary, so `edge/nginx.conf` and `ClientResolver` are reviewed at the security-sensitive tier. **ADRs required** before code: 0002 (decision service
-behind the edge) and 0003 (who the client is).
+boundary, so `edge/nginx.conf` and `ClientResolver` are reviewed at the security-sensitive tier. Decided in
+`docs/adr/0002-decision-service-behind-the-edge.md` and `docs/adr/0003-client-identity.md`.
 
 - **Touches:** `services/limiter-service/` `edge/nginx.conf` `demo-api/nginx.conf` `releases/compose.template.yml`
   `scripts/smoke.sh` `docs/adr/` `pom.xml`
