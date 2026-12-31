@@ -40,7 +40,7 @@ TRAIN=$(docker inspect "$PROJECT-edge-1" --format '{{index .Config.Labels "com.d
 TRAIN=${TRAIN%%,*} # the first file; the overrides of load/ come after it
 case $TRAIN in *compose.template.yml) DIRTY=$(git -C "$ROOT" status --porcelain -- . ':!docs/load'); TRAIN="local @ $(git -C "$ROOT" rev-parse --short HEAD)${DIRTY:+-dirty}" ;; *) TRAIN=$(basename "$(dirname "$TRAIN")") ;; esac
 # what a later run needs to know before it compares itself with this one
-SETUP="rate ${TARGET_RPS:-500}, scale ${K6_SCALE:-1}, k6 $K6_IMAGE on $K6_CPUS CPU, train $TRAIN"
+SETUP="warmed up, rate ${TARGET_RPS:-500}, scale ${K6_SCALE:-1}, k6 $K6_IMAGE on $K6_CPUS CPU, train $TRAIN"
 if [[ -n ${BASELINE:-} ]]; then
   [[ $CHECK == on && $BASELINE == "$TEST"-* ]] || fail "BASELINE compares a $TEST run with the check on against an earlier $TEST run with it off"
   # refusals skip demo-api and are fast, so any other rule set would hide the cost
@@ -108,9 +108,10 @@ AFTER=$(restarts)
 ALLOWED_AFTER=$(limiter_allowed)
 # "limiter-service-1 +1 (out of memory)" for every container that restarted during the run; empty when none did.
 # Out of memory comes from the events: a container's own OOMKilled flag is cleared when it starts again.
+# Passed through the environment, because the Mac's awk refuses a -v value with two lines, as after two kills.
 OOM=$(docker events --since "$START" --until "$END" --filter event=oom --format '{{.Actor.Attributes.name}}')
-RESTARTED=$(join <(echo "$BEFORE") <(echo "$AFTER") | awk -v oom="$OOM" -v p="$PROJECT-" '
-  $3>$2 {printf "%s%s +%d%s", s, $1, $3-$2, (index("\n" oom "\n", "\n" p $1 "\n") ? " (out of memory)" : ""); s=", "}')
+RESTARTED=$(join <(echo "$BEFORE") <(echo "$AFTER") | OOM="$OOM" awk -v p="$PROJECT-" '
+  $3>$2 {printf "%s%s +%d%s", s, $1, $3-$2, (index("\n" ENVIRON["OOM"] "\n", "\n" p $1 "\n") ? " (out of memory)" : ""); s=", "}')
 sleep 20 # last scrapes and remote-write batch land in Prometheus
 kill $SAMPLER 2>/dev/null || true
 
