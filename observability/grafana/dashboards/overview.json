@@ -94,6 +94,15 @@
             "type": "prometheus",
             "uid": "prometheus"
           }
+        },
+        {
+          "refId": "D",
+          "expr": "sum(rate(k6_unchecked_total[30s]))",
+          "legendFormat": "passed without a check/s",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
         }
       ],
       "description": "Empty until the k6 suite writes to Prometheus. The suite emits the k6_target_rps gauge."

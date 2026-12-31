@@ -62,7 +62,7 @@ trap 'kill $SAMPLER 2>/dev/null || true; rm -f "$IDLE"; docker rm -f "k6-$TESTID
 
 K6_OUT=()
 [[ $OBS == 1 ]] && K6_OUT=(-o experimental-prometheus-rw)
-restarts() { for c in $SUT; do echo "$c $(docker inspect -f '{{.RestartCount}} {{.State.OOMKilled}}' "$PROJECT-$c")"; done; }
+restarts() { for c in $SUT; do echo "$c $(docker inspect -f '{{.RestartCount}}' "$PROJECT-$c")"; done; }
 # read from every instance itself: Prometheus only estimates an increase, and this one must match k6 exactly
 limiter_allowed() {
   local c ip out sum=0
@@ -75,10 +75,16 @@ limiter_allowed() {
   echo "$sum"
 }
 
-BEFORE=$(restarts)
 ALLOWED_BEFORE=$(limiter_allowed)
 # a window opened before the run would add its rest to a client's count, and look like an overshoot
 [[ $TEST != tight || $ALLOWED_BEFORE == 0 ]] || fail "the limiter has let $ALLOWED_BEFORE requests through already: restart the stack before a tight run"
+
+# a JVM that has just started answers its first checks too slowly, and the edge lets those requests pass unlimited
+echo "== warm-up"
+docker run --rm --name "k6-$TESTID" --cpus "$K6_CPUS" --memory 2g --network "${PROJECT}_default" -v "$ROOT/load:/load:ro" \
+  -e TEST=warmup "$K6_IMAGE" run --quiet --summary-mode=disabled /load/main.js || fail "the warm-up failed"
+ALLOWED_BEFORE=$(limiter_allowed)
+BEFORE=$(restarts)
 START=$(date +%s)
 echo "== $TESTID (k6 $K6_IMAGE, $K6_CPUS cpu, 2 GiB)"
 K6_RC=0
@@ -100,8 +106,11 @@ docker rm -f "k6-$TESTID" >/dev/null 2>&1 || true
 END=$(date +%s)
 AFTER=$(restarts)
 ALLOWED_AFTER=$(limiter_allowed)
-# "limiter-service +1 (OOMKilled=true)" for every container that restarted during the run; empty when none did
-RESTARTED=$(join <(echo "$BEFORE") <(echo "$AFTER") | awk '$4>$2 {printf "%s%s +%d (OOMKilled=%s)", s, $1, $4-$2, $5; s=", "}')
+# "limiter-service-1 +1 (out of memory)" for every container that restarted during the run; empty when none did.
+# Out of memory comes from the events: a container's own OOMKilled flag is cleared when it starts again.
+OOM=$(docker events --since "$START" --until "$END" --filter event=oom --format '{{.Actor.Attributes.name}}')
+RESTARTED=$(join <(echo "$BEFORE") <(echo "$AFTER") | awk -v oom="$OOM" -v p="$PROJECT-" '
+  $3>$2 {printf "%s%s +%d%s", s, $1, $3-$2, (index("\n" oom "\n", "\n" p $1 "\n") ? " (out of memory)" : ""); s=", "}')
 sleep 20 # last scrapes and remote-write batch land in Prometheus
 kill $SAMPLER 2>/dev/null || true
 
@@ -123,11 +132,12 @@ k6_latency() { echo "histogram_quantile(0.${1#p}, sum(rate(k6_http_req_duration_
 mem() { echo "max(last_over_time(container_memory_working_set_bytes{name=\"$PROJECT-$1\"}[15s]))"; }
 
 # --- knee: first moment (20 s after start) where the k6 latency passes KNEE_MS or 100 requests have failed (a container
-# killed under load shows as 502s before the latency moves); without one, evidence is taken at the highest achieved rate
+# killed under load shows as 502s before the latency moves) or passed without a check (the same for the limiter); without one, evidence is taken at the highest achieved rate
 KNEE=none; T=$END
 if [[ $OBS == 1 ]]; then
   KNEE=$({ qr "$(k6_latency "$KNEE_STAT")" | awk -v ms="$KNEE_MS" '$2*1000>ms {print $1}'
            qr "sum(k6_http_reqs_total{testid=\"$TESTID\",expected_response=\"false\"})" | awk '$2>=100 {print $1}'
+           [[ $CHECK == off ]] || qr "sum(k6_unchecked_total{testid=\"$TESTID\"})" | awk '$2>=100 {print $1}'
          } | awk -v s=$((START+20)) '$1>=s' | sort -n | head -1)
   KNEE=${KNEE:-none}
   if [[ $KNEE != none ]]; then T=$KNEE; [[ -n $RESTARTED ]] && T=$((KNEE-10)) # after a restart the knee instant shows the new, idle container
@@ -159,7 +169,8 @@ DROP=$(sj '.metrics.dropped_iterations.count // 0')
 # a counter k6 never touched is missing from its summary, which means 0
 count() { sj ".metrics.$1.count // 0"; }
 LET_THROUGH=$(count let_through); REFUSED=$(count refused); UNCHECKED=$(count unchecked)
-ALLOWED=n/a; [[ $ALLOWED_BEFORE$ALLOWED_AFTER =~ ^[0-9]+$ ]] && ALLOWED=$((ALLOWED_AFTER-ALLOWED_BEFORE))
+# a restarted limiter has forgotten its count
+ALLOWED=n/a; [[ -z $RESTARTED && $ALLOWED_BEFORE$ALLOWED_AFTER =~ ^[0-9]+$ ]] && ALLOWED=$((ALLOWED_AFTER-ALLOWED_BEFORE))
 # the edge lets a search pass when its check fails. Past the knee of a ramp that is expected; in a cost run it hides the cost
 [[ $TEST == load && $CHECK == on && $UNCHECKED != 0 ]] && UNVERIFIED+=("$UNCHECKED requests passed without a check, so the latency leaves theirs out")
 [[ $CHECK == off && $UNCHECKED != "$LET_THROUGH" ]] && REASONS+=("the edge still asked the limiter")
@@ -241,7 +252,7 @@ fi
 [[ -n $NOTE ]] && echo "- **Note:** $NOTE"
 if [[ $OBS == 1 ]]; then
 cat <<ENTRY
-- **Evidence at $([[ $KNEE == none ]] && echo "the peak rate (no knee: $KNEE_STAT stayed under $KNEE_MS ms)" || echo "the knee (first $KNEE_STAT over $KNEE_MS ms or 100 failed requests; 10 s earlier if a container restarted)"), $(date -u -r "$T" '+%H:%M:%S') UTC, 30 s rates, latency over 15 s:**
+- **Evidence at $([[ $KNEE == none ]] && echo "the peak rate (no knee: $KNEE_STAT stayed under $KNEE_MS ms)" || echo "the knee (first $KNEE_STAT over $KNEE_MS ms or 100 requests failed or passed without a check; 10 s earlier if a container restarted)"), $(date -u -r "$T" '+%H:%M:%S') UTC, 30 s rates, latency over 15 s:**
   - achieved $(at "$RATE") req/s, target $(at "max(k6_target_rps{testid=\"$TESTID\"})"); k6 $(latency)
 
 $(container_table)

@@ -27,13 +27,14 @@ answer (`load/expected.js`). It refuses to start on a limiter that has let reque
 `BASELINE` takes only a valid run without the check, at the same rate and on the same train. Add a dated note with the later
 run's id under the baseline's entry, so that the two name each other.
 
-`load.sh` does not start or stop the stack. Restart it between full runs. One run at a time, with nothing else on the VM.
+`load.sh` does not start or stop the stack. It warms the stack up for 30 s first, with clients that no `tight` run measures. Restart it between full runs. One run at a time, with nothing else on the VM.
 k6 shares the VM with the stack; the limits of every container are in `releases/compose.template.yml` and in each entry.
 
 ## Validity rules
 
 The **knee** is the first moment, 20 s or more after the start, when k6's latency over the last 15 s passes the limit in `project.env`
-(`KNEE_STAT` over `KNEE_MS`) or 100 requests have failed. A run without a knee is judged over its whole length.
+(`KNEE_STAT` over `KNEE_MS`) or 100 requests have failed
+or passed without a check. A run without a knee is judged over its whole length.
 
 A run is **INVALID** when, up to one 5 s step before the knee:
 

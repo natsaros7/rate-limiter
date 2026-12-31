@@ -6,7 +6,7 @@ import { Counter, Gauge } from 'k6/metrics';
 
 export const BASE = __ENV.BASE_URL || 'http://edge:80';
 const SCALE = Number(__ENV.K6_SCALE || 1);
-const TEST = __ENV.TEST || 'load';
+export const TEST = __ENV.TEST || 'load';
 const KNEE = `p(${(__ENV.KNEE_STAT || 'p99').slice(1)})<${__ENV.KNEE_MS || 300}`;
 const targetRps = new Gauge('target_rps'); // the overview dashboard draws this as the target line
 
@@ -34,6 +34,7 @@ if (TEST === 'load') p = steps([[Number(__ENV.TARGET_RPS || 500), 180]]);
 else if (TEST === 'stress') p = steps([200, 500, 1000, 2000, 4000, 8000].map((r) => [r, 60]));
 else if (TEST === 'spike') p = steps([[200, 60], [2000, 30], [200, 120]]);
 else if (TEST === 'soak') p = steps([[300, 1800]]);
+else if (TEST === 'warmup') p = steps([[500, 30]]);
 else if (TEST === 'tight') p = steps([[1000, 175]]); // load/tight.js explains both numbers
 else if (TEST === 'breakpoint') {
   const d = Math.max(2, Math.round(600 * SCALE));
