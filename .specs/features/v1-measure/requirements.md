@@ -1,6 +1,6 @@
 # v1-measure Stage v1 measured: cost of the check, and the second-instance flaw — Requirements
 
-Status: Proposed (approved 2026-12-30, starts once v1-memory-limiter is done)
+Status: In progress (approved 2026-12-30)
 
 Tracker: none. Branch `orch/v1-measure/integration`. Size M.
 

@@ -1,0 +1,7 @@
+# Rule set `roomy`: nobody is refused, so a run shows what the check costs. Mounted by load/rules.yml, never released.
+# At 20,000 req/s the busiest client of load/clients.js sends about 190,000 requests per minute.
+limiter:
+  rules:
+    - { id: search-free, path: /api/search, plan: FREE, limit: 1000000, window: 60s, per: KEY_OR_IP }
+    - { id: search-pro, path: /api/search, plan: PRO, limit: 1000000, window: 60s, per: KEY_OR_IP }
+    - { id: login, path: /api/login, limit: 10, window: 60s, per: IP }

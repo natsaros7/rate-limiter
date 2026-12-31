@@ -9,7 +9,8 @@ GRAFANA=${GRAFANA:-http://localhost:$GRAFANA_PORT}
 down=unknown
 for _ in $(seq 1 12); do
   down=$(curl -sf --max-time 5 "$PROM/api/v1/targets?state=active" \
-    | jq -r '[.data.activeTargets[] | select(.health != "up") | .scrapePool] | if length == 0 then "none" else join(",") end') || down=unreachable
+    | jq -r '.data.activeTargets | (["limiter-service", "cadvisor", "prometheus"] - map(select(.health == "up") | .scrapePool)) + map(select(.health != "up") | .scrapePool)
+             | unique | if length == 0 then "none" else join(",") end') || down=unreachable
   [[ $down == none ]] && break
   sleep 5
 done

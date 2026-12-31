@@ -8,12 +8,12 @@ Risk: low for the product, high for the claims: a wrong expected maximum would p
 
 | Where | What |
 |---|---|
-| `load/lib.js` | Client picker, the skeleton's arrival-rate steps, expected statuses 200 and 429, a counter for each. No tag per client: 10,000 series would cost k6 its memory [REQ-MSR-01] |
-| `load/tight.js` | Correctness run: 200 clients, each at about three times its limit, for three windows. Few enough to keep one 200-counter per client [REQ-MSR-04] |
+| `load/lib.js`, `load/clients.js` | Client picker, the skeleton's arrival-rate steps, expected statuses 200 and 429, a counter for each, and one for searches let through without a check, which look like a success. No tag per client: 10,000 series would cost k6 its memory [REQ-MSR-01] |
+| `load/tight.js` | Correctness run: 200 clients (`demo-00001` to `demo-00200`, all pro keys), picked at random, each at about three times its limit, for 175 s: three windows, not a fourth. In a fixed order the edge's round robin could tie a client to one instance and hide the flaw. Few enough to keep one 200-counter per client [REQ-MSR-04] |
 | `load/expected.js` | `maxAllowed(limit, window, first, last)`: limit × the most windows that can start between a client's first and last request, which is `floor((last - first) / window) + 1`. Plain function, tested with `node --test` [REQ-MSR-04] |
 | `load/rules-roomy.yml`, `load/rules-tight.yml` | Spring config mounted into limiter-service by a compose override. The released defaults do not change [REQ-MSR-02] |
-| `load/no-check.conf` | The edge config without `auth_request`, for the baseline run only [REQ-MSR-03] |
-| `load/two-instances.yml` | Compose override with a second limiter-service; the edge resolves the service name to both [REQ-MSR-05] |
+| `scripts/stack-up.sh` | `RULES`, `INSTANCES` and `CHECK=off`. The last one makes the baseline's edge config by dropping the `auth_request` lines from the stack's own, so the two cannot drift apart [REQ-MSR-02] [REQ-MSR-03] [REQ-MSR-05] |
+| `load/two-instances.yml` | Compose override with a second limiter-service; the edge and Prometheus resolve the service name to both [REQ-MSR-05] |
 | `scripts/load.sh` | Records rule set, instance count, share refused, overshoot, and the limiter's `allowed` increase next to k6's 200s |
 | Grafana overview | Panels per [REQ-MSR-06] |
 
@@ -45,7 +45,7 @@ version in v3. The journal is append-only, so a wrong number is corrected by a n
 
 ## Tests
 
-- `maxAllowed`: one request, a run ending exactly at a window end, a run just past it.
+- `node --test load/*.test.js`, a gate and a CI step. `maxAllowed`: one request, a run ending exactly at a window end, a run just past it.
 - `K6_SCALE=0.1` harness check of every run in the table before the real ones.
 
 ## Rollout / rollback

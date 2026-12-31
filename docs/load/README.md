@@ -7,9 +7,22 @@ Append-only record of every load run, newest last, written by `scripts/load.sh`.
 
 ```bash
 COMPOSE_PROFILES=observability scripts/stack-up.sh local   # or a train folder; macOS and Colima only
-scripts/load.sh breakpoint                                 # or load | stress | spike | soak
+scripts/load.sh breakpoint                                 # or load | stress | spike | soak | tight
 K6_SCALE=0.1 JOURNAL=/tmp/check.md scripts/load.sh stress  # short harness check, kept out of this journal
 ```
+
+The runs of a stage differ in how the stack is started. `load.sh` reads the difference from the running containers and records it:
+
+| Question | Start the stack with | Run |
+|---|---|---|
+| Latency without the check | `CHECK=off RULES=roomy` | `load` |
+| What the check adds | `RULES=roomy` | `BASELINE=<id of the run above> scripts/load.sh load` |
+| Where it breaks | `RULES=roomy` | `stress`, `breakpoint` |
+| Do too many requests get through? | `RULES=tight` | `tight` |
+| The same with a second instance | `RULES=tight INSTANCES=2` | `tight` |
+
+`tight` counts every client's 200s in k6 and compares them with limit × windows that fit between its first request and its last
+answer (`load/expected.js`). It is INVALID when k6 and the limiter disagree on how many requests were let through.
 
 `load.sh` does not start or stop the stack. Restart it between full runs. One run at a time, with nothing else on the VM.
 k6 shares the VM with the stack; the limits of every container are in `releases/compose.template.yml` and in each entry.
