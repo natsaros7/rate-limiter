@@ -6,3 +6,5 @@ datasources:
     access: proxy
     url: http://prometheus:9090
     isDefault: true
+    jsonData:
+      timeInterval: 5s # Prometheus scrapes, and k6 writes, every 5 s; the default of 15 s would smooth every rate over a minute

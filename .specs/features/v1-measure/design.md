@@ -15,6 +15,7 @@ Risk: low for the product, high for the claims: a wrong expected maximum would p
 | `scripts/stack-up.sh` | `RULES`, `INSTANCES` and `CHECK=off`. The last one makes the baseline's edge config by dropping the `auth_request` lines from the stack's own, so the two cannot drift apart [REQ-MSR-02] [REQ-MSR-03] [REQ-MSR-05] |
 | `load/two-instances.yml` | Compose override with a second limiter-service; the edge and Prometheus resolve the service name to both [REQ-MSR-05] |
 | `scripts/load.sh` | Records rule set, instance count, share refused, overshoot, and the limiter's `allowed` increase next to k6's 200s |
+| Latency over time | k6 writes native histograms, and every latency is taken over a short window. k6's ready-made p95 series covers the whole run so far, so in a ramp it would place the knee too late. The k6 dashboard asks the same way |
 | Grafana overview | Panels per [REQ-MSR-06] |
 
 Runs on the milestone train, in this order, the stack restarted between them:

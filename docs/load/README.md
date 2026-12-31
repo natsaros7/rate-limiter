@@ -29,7 +29,7 @@ k6 shares the VM with the stack; the limits of every container are in `releases/
 
 ## Validity rules
 
-The **knee** is the first moment, 20 s or more after the start, when k6's latency passes the limit in `project.env`
+The **knee** is the first moment, 20 s or more after the start, when k6's latency over the last 15 s passes the limit in `project.env`
 (`KNEE_STAT` over `KNEE_MS`) or 100 requests have failed. A run without a knee is judged over its whole length.
 
 A run is **INVALID** when, up to one 5 s step before the knee:

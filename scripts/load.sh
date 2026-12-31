@@ -73,7 +73,7 @@ docker run --name "k6-$TESTID" --cpus "$K6_CPUS" --memory 2g -e GOMEMLIMIT=1500M
   -v "$ROOT/load:/load:ro" \
   -e BASE_URL=http://edge:80 -e TEST="$TEST" -e K6_SCALE="${K6_SCALE:-1}" -e TARGET_RPS="${TARGET_RPS:-500}" \
   -e KNEE_STAT="$KNEE_STAT" -e KNEE_MS="$KNEE_MS" \
-  -e K6_PROMETHEUS_RW_SERVER_URL=http://prometheus:9090/api/v1/write -e K6_PROMETHEUS_RW_TREND_STATS='p(50),p(95),p(99)' \
+  -e K6_PROMETHEUS_RW_SERVER_URL=http://prometheus:9090/api/v1/write -e K6_PROMETHEUS_RW_TREND_AS_NATIVE_HISTOGRAM=true \
   "$K6_IMAGE" run --quiet ${K6_OUT[@]+"${K6_OUT[@]}"} --tag "testid=$TESTID" \
   --summary-export /tmp/summary.json "/load/$SCRIPT" || K6_RC=$?
 # copied out, not written to a mount: Colima can mount the home folder read-only
@@ -104,13 +104,16 @@ sj() { jq -r "$1" "$RESULTS/$TESTID.json" 2>/dev/null || echo n/a; }
 RATE="sum(rate(k6_http_reqs_total{testid=\"$TESTID\"}[30s]))"
 cpu() { echo "sum(rate(container_cpu_usage_seconds_total{name=\"$PROJECT-$1\"}[30s]))"; }
 # last_over_time, not a bare selector: a container's series stays visible for 5 min after its restart or removal
+# k6's latency over the last 15 s, in seconds: k6_latency p50|p95|p99. k6's own p95 series would not do: each value covers the
+# whole run so far, so in a ramp it rises late and the knee looks later than it is. Histogram buckets are about 9% wide.
+k6_latency() { echo "histogram_quantile(0.${1#p}, sum(rate(k6_http_req_duration_seconds{testid=\"$TESTID\"}[15s])))"; }
 mem() { echo "max(last_over_time(container_memory_working_set_bytes{name=\"$PROJECT-$1\"}[15s]))"; }
 
 # --- knee: first moment (20 s after start) where the k6 latency passes KNEE_MS or 100 requests have failed (a container
 # killed under load shows as 502s before the latency moves); without one, evidence is taken at the highest achieved rate
 KNEE=none; T=$END
 if [[ $OBS == 1 ]]; then
-  KNEE=$({ qr "max(k6_http_req_duration_$KNEE_STAT{testid=\"$TESTID\"})" | awk -v ms="$KNEE_MS" '$2*1000>ms {print $1}'
+  KNEE=$({ qr "$(k6_latency "$KNEE_STAT")" | awk -v ms="$KNEE_MS" '$2*1000>ms {print $1}'
            qr "sum(k6_http_reqs_total{testid=\"$TESTID\",expected_response=\"false\"})" | awk '$2>=100 {print $1}'
          } | awk -v s=$((START+20)) '$1>=s' | sort -n | head -1)
   KNEE=${KNEE:-none}
@@ -167,7 +170,13 @@ first() { # <label> <expr> <threshold>: when the series first reaches the thresh
 # the subquery samples on its own 5 s grid and can miss the value at T, so the peak is the higher of the two
 peak() { num "$( { q "max_over_time(($1)[$((T-START))s:5s])" "$T"; q "$1" "$T"; } | sort -g | tail -1)" "${2:-1}"; }
 at() { num "$(q "$1" "$T")" "${2:-1}"; }
-latency() { local m sep=""; for m in p50 p95 p99; do printf '%s%s %s ms' "$sep" "$m" "$(num "$(q "$(printf "$1" "$m")" "$2")" 1000)"; sep=", "; done; }
+latency() { local m sep=""; for m in p50 p95 p99; do printf '%s%s %s ms' "$sep" "$m" "$(num "$(q "$(k6_latency "$m")" "$T")" 1000)"; sep=", "; done; }
+# a whole stress step: the last histogram of a series covers all of its requests
+step_latency() {
+  local m sep=""
+  for m in p50 p95 p99; do
+    printf '%s%s %s ms' "$sep" "$m" "$(num "$(q "histogram_quantile(0.${m#p}, sum(last_over_time(k6_http_req_duration_seconds{testid=\"$TESTID\",step=\"$1\",expected_response=\"true\"}[$((END-START+30))s])))" "$((END+20))")" 1000)"; sep=", "
+  done; }
 container_table() {
   echo "  | Container | Limits | CPU at the moment / peak | Memory at the moment / peak (MiB) |"
   echo "  |---|---|---|---|"
@@ -216,7 +225,7 @@ fi
 if [[ $OBS == 1 ]]; then
 cat <<ENTRY
 - **Evidence at $([[ $KNEE == none ]] && echo "the peak rate (no knee: $KNEE_STAT stayed under $KNEE_MS ms)" || echo "the knee (first $KNEE_STAT over $KNEE_MS ms or 100 failed requests; 10 s earlier if a container restarted)"), $(date -u -r "$T" '+%H:%M:%S') UTC, 30 s rates:**
-  - achieved $(at "$RATE") req/s, target $(at "max(k6_target_rps{testid=\"$TESTID\"})"); k6 $(latency "max(k6_http_req_duration_%s{testid=\"$TESTID\"})" "$T")
+  - achieved $(at "$RATE") req/s, target $(at "max(k6_target_rps{testid=\"$TESTID\"})"); k6 $(latency)
 
 $(container_table)
 
@@ -224,7 +233,7 @@ $(for c in $JVMS; do echo "  - $c: Tomcat busy $(at "tomcat_threads_busy_threads
   - edge log lines \`Address not available\` (source ports exhausted): $(docker logs "$PROJECT-edge-1" --since "$START" 2>&1 | grep -c 'Address not available' || true)
   - **first reached** (5 s resolution):
 $(first_reached)
-$(if [[ $TEST == stress ]]; then echo "  - **per step** (highest 5 s k6 flush in the step, so an upper bound):"; for st in 200 500 1000 2000 4000 8000; do echo "    - $st req/s: $(latency "max(max_over_time(k6_http_req_duration_%s{testid=\"$TESTID\",step=\"$st\",expected_response=\"true\"}[$((END-START+30))s]))" "$((END+20))")"; done; fi)
+$(if [[ $TEST == stress ]]; then echo "  - **per step** (all answered requests of the step):"; for st in 200 500 1000 2000 4000 8000; do echo "    - $st req/s: $(step_latency "$st")"; done; fi)
 - $SNAP
 - **Grafana:** \`$GRAFANA/d/overview?orgId=1&$RANGE\` (k6 dashboard: \`/d/k6\` with \`var-testid=$TESTID\`)
 ENTRY
