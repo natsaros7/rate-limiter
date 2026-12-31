@@ -1,6 +1,6 @@
 # v1-memory-limiter Stage v1: one limiter, counts in memory — Requirements
 
-Status: In progress (approved 2026-12-30)
+Status: Done 2026-12-31 (PR #5)
 
 Tracker: none. Branch `orch/v1-memory-limiter/integration`. Size M.
 
