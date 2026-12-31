@@ -41,10 +41,10 @@ Default rules (`application.yml`):
 | Where | What |
 |---|---|
 | `edge/nginx.conf`, one block per route | `auth_request /_check;` then `auth_request_set` for the three headers, `error_page 403 = @limited`, `error_page 500 = @search_open` (search) or `= @login_closed` (login). `proxy_intercept_errors` stays off, so only the check's own 403 and 500 are mapped, not the API's |
-| `/_check` | `internal`; no body sent; `proxy_set_header X-Client-IP $remote_addr`, `X-Original-Path $uri`; connect and read timeout 100 ms; `proxy_next_upstream error` |
+| `/_check` | `internal`; no body sent; `proxy_set_header X-Client-IP $remote_addr`, `X-Original-Path` set to the matched route's path as a literal (`$uri` is decoded, so a `%0D%0A` in it could smuggle in a second check); connect and read timeout 100 ms; `proxy_next_upstream error` |
 | `@limited` | `return 429` with the problem body; `Retry-After`, `RateLimit`, `RateLimit-Policy` from the check, all `always` |
 | Upstreams | `keepalive 64` for limiter and demo-api, as in the shortener: without it the edge runs out of ports |
-| `demo-api/nginx.conf` | `/api/search` and `/api/login` answer 200 with a small JSON body; `/status/<code>` answers 401, 403 or 500 for the smoke test, reached through an edge route that uses the search check |
+| `demo-api/nginx.conf` | `/api/search` and `/api/login` answer 200 with a small JSON body; `/status/<code>` answers 401, 403 or 500 for the smoke test, reached through an edge route with a check of its own path, which no rule covers; it closes when the check fails |
 | `releases/compose.template.yml` | edge 2 CPU / 64 MiB, limiter-service 1 CPU / 512 MiB, demo-api 0.5 CPU / 32 MiB; no Postgres |
 
 ```mermaid

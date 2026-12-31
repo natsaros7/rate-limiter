@@ -1,23 +1,33 @@
 # rate-limiter — Data Flows and Drift Register
 
-Grounded on `e788806`, 2026-12-30.
+Grounded on `7e33632`, 2026-12-31.
 
-## 1. A request through the edge (skeleton)
+## 1. A request through the edge
 
-v1 replaces this flow with the check in ADR 0002. Evidence: `edge/nginx.conf:19-30`, `scripts/smoke.sh:9-16`.
+Evidence: `edge/nginx.conf:62-125`, `scripts/smoke.sh`. Why it works this way: ADR 0002.
 
 ```mermaid
 sequenceDiagram
   participant C as client
   participant E as edge (nginx)
   participant L as limiter-service
-  C->>E: GET /path
-  alt first path segment is internal or actuator
-    E-->>C: 404 (not proxied)
-  else any other path
-    E->>L: proxy (keepalive)
-    L-->>E: 404 ProblemDetail (no use case yet)
-    E-->>C: 404
+  participant A as demo-api
+  C->>E: GET /api/search or POST /api/login
+  E->>L: GET /internal/check (path, address, API key), 100 ms at most
+  alt 204, allowed
+    L-->>E: RateLimit headers
+    E->>A: the request
+    A-->>E: its own answer, errors included
+    E-->>C: the same, with the RateLimit headers
+  else 403, over the limit
+    L-->>E: RateLimit headers, Retry-After
+    E-->>C: 429 problem body with the same headers
+  else error or no answer, search
+    E->>A: the request, without a limit
+    A-->>E: its own answer
+    E-->>C: the same
+  else error or no answer, login
+    E-->>C: 503
   end
 ```
 
@@ -51,5 +61,5 @@ Resolved rows stay, marked **RESOLVED YYYY-MM-DD**.
 
 | # | Sev | Drift | Ground truth | Source to fix | Logged |
 |---|---|---|---|---|---|
-| D1 | 🟡 | Hazard: a train pins the service images by digest, but its nginx is a mutable tag, so an old stage is not fully frozen | `releases/compose.template.yml:19`, `scripts/cut-train.sh` | Pin nginx by digest when the first train is cut, or accept it in ADR 0001 | 2026-12-30 |
-| D2 | 🟡 | Hazard: the smoke test reads no stage, so a later version of it can fail an older train | `scripts/smoke.sh:1-17`, `scripts/stack-up.sh` | The v2 stage spec | 2026-12-30 |
+| D1 | 🟡 | Hazard: a train pins the service images by digest, but its nginx is a mutable tag, so an old stage is not fully frozen | `releases/compose.template.yml:36`, `scripts/cut-train.sh` | Pin nginx by digest when the first train is cut, or accept it in ADR 0001 | 2026-12-30 |
+| D2 | 🟡 | Hazard: the smoke test reads no stage, so a later version of it can fail an older train | `scripts/smoke.sh`, `scripts/stack-up.sh` | The v2 stage spec | 2026-12-30 |
