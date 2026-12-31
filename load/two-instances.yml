@@ -1,0 +1,6 @@
+# Compose override, added by `INSTANCES=2 scripts/stack-up.sh`: the experiment that shows v1's flaw. The edge and Prometheus
+# find both instances through DNS. Each counts for itself, so a client gets up to twice its limit.
+services:
+  limiter-service:
+    deploy:
+      replicas: 2

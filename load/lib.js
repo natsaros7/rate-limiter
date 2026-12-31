@@ -1,11 +1,12 @@
 // The load harness, the same in every stage: one open-arrival scenario per TEST and the knee threshold.
-// load/main.js holds this system's traffic. Run through scripts/load.sh.
+// Also the one request every script sends. Run through scripts/load.sh.
+import http from 'k6/http';
 import exec from 'k6/execution';
-import { Gauge } from 'k6/metrics';
+import { Counter, Gauge } from 'k6/metrics';
 
 export const BASE = __ENV.BASE_URL || 'http://edge:80';
 const SCALE = Number(__ENV.K6_SCALE || 1);
-const TEST = __ENV.TEST || 'load';
+export const TEST = __ENV.TEST || 'load';
 const KNEE = `p(${(__ENV.KNEE_STAT || 'p99').slice(1)})<${__ENV.KNEE_MS || 300}`;
 const targetRps = new Gauge('target_rps'); // the overview dashboard draws this as the target line
 
@@ -33,6 +34,8 @@ if (TEST === 'load') p = steps([[Number(__ENV.TARGET_RPS || 500), 180]]);
 else if (TEST === 'stress') p = steps([200, 500, 1000, 2000, 4000, 8000].map((r) => [r, 60]));
 else if (TEST === 'spike') p = steps([[200, 60], [2000, 30], [200, 120]]);
 else if (TEST === 'soak') p = steps([[300, 1800]]);
+else if (TEST === 'warmup') p = steps([[500, 30]]);
+else if (TEST === 'tight') p = steps([[1000, 175]]); // load/tight.js explains both numbers
 else if (TEST === 'breakpoint') {
   const d = Math.max(2, Math.round(600 * SCALE));
   p = {
@@ -58,4 +61,21 @@ export function iterationTags() {
   const rate = p.rateAt((Date.now() - exec.scenario.startTime) / 1000);
   targetRps.add(rate);
   return TEST === 'stress' ? { step: String(rate) } : {}; // per-step series; a tag on the ramp would be one series per rate
+}
+
+const letThrough = new Counter('let_through');
+const refused = new Counter('refused');
+const unchecked = new Counter('unchecked');
+http.setResponseCallback(http.expectedStatuses(200, 429)); // a refusal is a correct answer; anything else counts as failed
+
+// one search as this client; no tag names the client, because 10,000 series would cost k6 its memory
+export function search(key, tags = {}) {
+  const res = http.get(`${BASE}/api/search`, { headers: { 'X-Api-Key': key }, tags: { ...tags, name: 'search' } });
+  if (res.status === 429) refused.add(1);
+  if (res.status === 200) {
+    letThrough.add(1);
+    // the edge lets a search pass when the check fails, and only the missing header shows it
+    if (!res.headers['Ratelimit-Policy']) unchecked.add(1);
+  }
+  return res;
 }

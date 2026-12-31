@@ -4,7 +4,8 @@ global:
 scrape_configs:
   - job_name: limiter-service
     metrics_path: /actuator/prometheus
-    static_configs: [{targets: ["limiter-service:8080"]}]
+    # every instance behind the name: with a fixed target, two instances would take turns in one series
+    dns_sd_configs: [{names: ["limiter-service"], type: A, port: 8080, refresh_interval: 5s}]
   - job_name: cadvisor
     static_configs: [{targets: ["cadvisor:8080"]}]
   - job_name: prometheus

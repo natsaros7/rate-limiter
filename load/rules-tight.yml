@@ -1,0 +1,7 @@
+# Rule set `tight`: most requests are refused, so a run shows whether too many get through. Mounted by load/rules.yml, never released.
+# load/tight.js repeats the search limit and window, and refuses to run against others.
+limiter:
+  rules:
+    - { id: search-free, path: /api/search, plan: FREE, limit: 100, window: 60s, per: KEY_OR_IP }
+    - { id: search-pro, path: /api/search, plan: PRO, limit: 100, window: 60s, per: KEY_OR_IP }
+    - { id: login, path: /api/login, limit: 10, window: 60s, per: IP }

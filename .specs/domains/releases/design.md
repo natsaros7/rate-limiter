@@ -11,7 +11,9 @@ Docker Compose, bash, k6, Prometheus, Grafana, cAdvisor, GitHub Actions, release
 
 - Name, ports and the load limit come from `project.env`; `scripts/lib.sh` loads it for every script.
 - Release: flow 2 in [`system/data-flows.md`](../../system/data-flows.md).
-- `load/lib.js` is the harness and stays the same in every stage; `load/main.js` holds the traffic. Until the `v1-measure` story it asks for a path without a limit, so its numbers mean nothing.
+- `load/lib.js` is the harness and stays the same in every stage; `load/main.js` holds the traffic of the cost runs, `load/tight.js` the correctness run. `load/clients.js` and `load/expected.js` are plain functions, tested with `node --test`.
+- A load run starts the released stack with overrides (`RULES`, `INSTANCES`, `CHECK=off` in `scripts/stack-up.sh`). They are never part of a train.
+- Prometheus finds limiter-service through DNS, so every instance is its own series.
 
 ## Public interface
 

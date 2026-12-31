@@ -94,6 +94,15 @@
             "type": "prometheus",
             "uid": "prometheus"
           }
+        },
+        {
+          "refId": "D",
+          "expr": "sum(rate(k6_unchecked_total[30s]))",
+          "legendFormat": "passed without a check/s",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
         }
       ],
       "description": "Empty until the k6 suite writes to Prometheus. The suite emits the k6_target_rps gauge."
@@ -235,6 +244,55 @@
     },
     {
       "type": "timeseries",
+      "id": 16,
+      "title": "Decisions per second by rule and result",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 8,
+        "x": 8,
+        "y": 10
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 8,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (rule,result) (rate(limiter_decisions_total[30s]))",
+          "legendFormat": "{{rule}} {{result}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          }
+        }
+      ]
+    },
+    {
+      "type": "timeseries",
       "id": 6,
       "title": "Latency p50 / p95 / p99 by status (line: the 50 ms p95 target)",
       "datasource": {
@@ -243,8 +301,8 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 16,
-        "x": 8,
+        "w": 8,
+        "x": 16,
         "y": 10
       },
       "fieldConfig": {
@@ -390,7 +448,7 @@
         {
           "refId": "B",
           "expr": "process_cpu_usage{application=\"limiter-service\"}",
-          "legendFormat": "JVM CPU, share of host CPUs (right axis)",
+          "legendFormat": "JVM CPU, share of host CPUs (right axis) {{instance}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -505,7 +563,7 @@
         {
           "refId": "A",
           "expr": "tomcat_threads_busy_threads{application=\"limiter-service\"}",
-          "legendFormat": "busy",
+          "legendFormat": "busy {{instance}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -572,8 +630,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (id) (jvm_memory_used_bytes{application=\"limiter-service\",area=\"heap\"})",
-          "legendFormat": "{{id}}",
+          "expr": "sum by (instance,id) (jvm_memory_used_bytes{application=\"limiter-service\",area=\"heap\"})",
+          "legendFormat": "{{id}} {{instance}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -581,8 +639,8 @@
         },
         {
           "refId": "B",
-          "expr": "sum(jvm_memory_max_bytes{application=\"limiter-service\",area=\"heap\"})",
-          "legendFormat": "max",
+          "expr": "sum by (instance) (jvm_memory_max_bytes{application=\"limiter-service\",area=\"heap\"})",
+          "legendFormat": "max {{instance}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"

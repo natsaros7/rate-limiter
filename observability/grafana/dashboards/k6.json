@@ -277,10 +277,10 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "avg(k6_http_req_duration_$quantile_stat{testid=~\"$testid\"})",
+          "expr": "histogram_quantile($quantile_stat, sum(rate(k6_http_req_duration_seconds{testid=~\"$testid\"}[$__rate_interval])))",
           "hide": false,
           "instant": false,
-          "legendFormat": "http_req_duration_$quantile_stat",
+          "legendFormat": "http_req_duration_${quantile_stat:text}",
           "range": true,
           "refId": "C"
         },
@@ -587,7 +587,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "avg(k6_http_req_duration_$quantile_stat{testid=~\"$testid\"})",
+          "expr": "histogram_quantile($quantile_stat, sum(rate(k6_http_req_duration_seconds{testid=~\"$testid\"}[$__rate_interval])))",
           "instant": false,
           "legendFormat": "__auto",
           "range": true,
@@ -798,9 +798,9 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "avg(k6_iteration_duration_$quantile_stat{testid=~\"$testid\"})",
+          "expr": "histogram_quantile($quantile_stat, sum(rate(k6_iteration_duration_seconds{testid=~\"$testid\"}[$__rate_interval])))",
           "instant": false,
-          "legendFormat": "iteration_duration_$quantile_stat",
+          "legendFormat": "iteration_duration_${quantile_stat:text}",
           "range": true,
           "refId": "A"
         },
@@ -933,10 +933,10 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "avg(k6_http_req_blocked_$quantile_stat{testid=~\"$testid\"})",
+          "expr": "histogram_quantile($quantile_stat, sum(rate(k6_http_req_blocked_seconds{testid=~\"$testid\"}[$__rate_interval])))",
           "hide": false,
           "instant": false,
-          "legendFormat": "http_req_blocked_$quantile_stat",
+          "legendFormat": "http_req_blocked_${quantile_stat:text}",
           "range": true,
           "refId": "B"
         },
@@ -946,10 +946,10 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "avg(k6_http_req_tls_handshaking_$quantile_stat{testid=~\"$testid\"})",
+          "expr": "histogram_quantile($quantile_stat, sum(rate(k6_http_req_tls_handshaking_seconds{testid=~\"$testid\"}[$__rate_interval])))",
           "hide": false,
           "instant": false,
-          "legendFormat": "http_req_tls_handshaking_$quantile_stat",
+          "legendFormat": "http_req_tls_handshaking_${quantile_stat:text}",
           "range": true,
           "refId": "C"
         },
@@ -959,10 +959,10 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "avg(k6_http_req_sending_$quantile_stat{testid=~\"$testid\"})",
+          "expr": "histogram_quantile($quantile_stat, sum(rate(k6_http_req_sending_seconds{testid=~\"$testid\"}[$__rate_interval])))",
           "hide": false,
           "instant": false,
-          "legendFormat": "http_req_sending_$quantile_stat",
+          "legendFormat": "http_req_sending_${quantile_stat:text}",
           "range": true,
           "refId": "D"
         },
@@ -972,10 +972,10 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "avg(k6_http_req_waiting_$quantile_stat{testid=~\"$testid\"})",
+          "expr": "histogram_quantile($quantile_stat, sum(rate(k6_http_req_waiting_seconds{testid=~\"$testid\"}[$__rate_interval])))",
           "hide": false,
           "instant": false,
-          "legendFormat": "http_req_waiting_$quantile_stat",
+          "legendFormat": "http_req_waiting_${quantile_stat:text}",
           "range": true,
           "refId": "E"
         },
@@ -985,10 +985,10 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "avg(k6_http_req_receiving_$quantile_stat{testid=~\"$testid\"})",
+          "expr": "histogram_quantile($quantile_stat, sum(rate(k6_http_req_receiving_seconds{testid=~\"$testid\"}[$__rate_interval])))",
           "hide": false,
           "instant": false,
-          "legendFormat": "http_req_receiving_$quantile_stat",
+          "legendFormat": "http_req_receiving_${quantile_stat:text}",
           "range": true,
           "refId": "F"
         },
@@ -998,10 +998,10 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "avg(k6_http_req_duration_$quantile_stat{testid=~\"$testid\"})",
+          "expr": "histogram_quantile($quantile_stat, sum(rate(k6_http_req_duration_seconds{testid=~\"$testid\"}[$__rate_interval])))",
           "hide": false,
           "instant": false,
-          "legendFormat": "http_req_duration_$quantile_stat",
+          "legendFormat": "http_req_duration_${quantile_stat:text}",
           "range": true,
           "refId": "A"
         }
@@ -1153,10 +1153,10 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "avg(k6_http_req_duration_$quantile_stat{testid=~\"$testid\"})",
+          "expr": "histogram_quantile($quantile_stat, sum(rate(k6_http_req_duration_seconds{testid=~\"$testid\"}[$__rate_interval])))",
           "hide": false,
           "instant": false,
-          "legendFormat": "http_req_duration_$quantile_stat",
+          "legendFormat": "http_req_duration_${quantile_stat:text}",
           "range": true,
           "refId": "A"
         },
@@ -1166,9 +1166,9 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "avg(k6_http_req_duration_$quantile_stat{testid=~\"$testid\", expected_response=\"true\"})",
+          "expr": "histogram_quantile($quantile_stat, sum(rate(k6_http_req_duration_seconds{testid=~\"$testid\", expected_response=\"true\"}[$__rate_interval])))",
           "instant": false,
-          "legendFormat": "success_http_req_duration_$quantile_stat",
+          "legendFormat": "success_http_req_duration_${quantile_stat:text}",
           "range": true,
           "refId": "C"
         },
@@ -1178,10 +1178,10 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "avg(k6_http_req_duration_$quantile_stat{testid=~\"$testid\", expected_response=\"false\"})",
+          "expr": "histogram_quantile($quantile_stat, sum(rate(k6_http_req_duration_seconds{testid=~\"$testid\", expected_response=\"false\"}[$__rate_interval])))",
           "hide": false,
           "instant": false,
-          "legendFormat": "errors_http_req_duration_$quantile_stat",
+          "legendFormat": "errors_http_req_duration_${quantile_stat:text}",
           "range": true,
           "refId": "B"
         }
@@ -1527,7 +1527,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "avg by(name, method, status) (k6_http_req_duration_min{testid=~\"$testid\"})",
+          "expr": "histogram_quantile(0, sum by(name, method, status) (k6_http_req_duration_seconds{testid=~\"$testid\"}))",
           "format": "table",
           "hide": false,
           "instant": false,
@@ -1541,7 +1541,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "avg by(name, method, status) (k6_http_req_duration_max{testid=~\"$testid\"})",
+          "expr": "histogram_quantile(1, sum by(name, method, status) (k6_http_req_duration_seconds{testid=~\"$testid\"}))",
           "format": "table",
           "hide": false,
           "instant": false,
@@ -1555,7 +1555,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "avg by(name, method, status) (k6_http_req_duration_p95{testid=~\"$testid\"})",
+          "expr": "histogram_quantile(0.95, sum by(name, method, status) (k6_http_req_duration_seconds{testid=~\"$testid\"}))",
           "format": "table",
           "hide": false,
           "instant": false,
@@ -1569,7 +1569,7 @@
             "uid": "prometheus"
           },
           "editorMode": "code",
-          "expr": "avg by(name, method, status) (k6_http_req_duration_p99{testid=~\"$testid\"})",
+          "expr": "histogram_quantile(0.99, sum by(name, method, status) (k6_http_req_duration_seconds{testid=~\"$testid\"}))",
           "format": "table",
           "hide": false,
           "instant": false,
@@ -1997,28 +1997,37 @@
         "type": "query"
       },
       {
-        "current": {},
-        "datasource": {
-          "type": "prometheus",
-          "uid": "prometheus"
+        "current": {
+          "selected": true,
+          "text": "p95",
+          "value": "0.95"
         },
-        "definition": "metrics(k6_http_req_duration_)",
-        "description": "Statistic for Trend Metrics Queries. The available options depend on the values of the K6_PROMETHEUS_RW_TREND_STATS setting.",
+        "description": "Quantile of the k6 latencies, over a short window",
         "hide": 0,
         "includeAll": false,
-        "label": "Trend Metrics Query",
+        "label": "Quantile",
         "multi": false,
         "name": "quantile_stat",
-        "options": [],
-        "query": {
-          "query": "metrics(k6_http_req_duration_)",
-          "refId": "PrometheusVariableQueryEditor-VariableQuery"
-        },
-        "refresh": 2,
-        "regex": "/http_req_duration_(min|max|count|sum|avg|med|p[0-9]+)/g",
+        "options": [
+          {
+            "selected": true,
+            "text": "p95",
+            "value": "0.95"
+          },
+          {
+            "selected": false,
+            "text": "p50",
+            "value": "0.5"
+          },
+          {
+            "selected": false,
+            "text": "p99",
+            "value": "0.99"
+          }
+        ],
+        "query": "p95 : 0.95, p50 : 0.5, p99 : 0.99",
         "skipUrlSync": false,
-        "sort": 2,
-        "type": "query"
+        "type": "custom"
       },
       {
         "datasource": {

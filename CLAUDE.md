@@ -12,6 +12,7 @@ Repo name, ports and the load limit are set in `project.env`; the image name in 
 |---|---|---|
 | Spec lint | `python3 .specs/kit/scripts/spec_lint.py --cites` | current |
 | Build, unit and integration tests, ArchUnit, coverage | `. scripts/gate-env.sh && TZ=UTC ./mvnw -B -ntp clean verify` | current |
+| Load script logic | `node --test load/*.test.js` (Node 22 or later) | current |
 | Stack smoke | `. scripts/gate-env.sh && scripts/stack-up.sh local && scripts/smoke.sh; rc=$?; scripts/stack-down.sh; (exit $rc)` | current |
 | Observability | `. scripts/gate-env.sh && COMPOSE_PROFILES=observability scripts/stack-up.sh local && scripts/obs-check.sh; rc=$?; scripts/stack-down.sh; (exit $rc)` | current |
 

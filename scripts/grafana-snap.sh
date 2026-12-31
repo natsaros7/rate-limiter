@@ -10,7 +10,7 @@ PLAYWRIGHT=playwright@1.65.2
 mkdir -p "$OUT"
 snap() { # <uid> <height>
   npx -y "$PLAYWRIGHT" screenshot --viewport-size="1920,$2" --wait-for-timeout=12000 \
-    "$GRAFANA/d/$1?orgId=1&from=$FROM&to=$TO&var-testid=$TESTID&var-quantile_stat=p95&kiosk" "$OUT/$TESTID-$1.png" >/dev/null
+    "$GRAFANA/d/$1?orgId=1&from=$FROM&to=$TO&var-testid=$TESTID&var-quantile_stat=0.95&kiosk" "$OUT/$TESTID-$1.png" >/dev/null
   # a login page or empty panels give a small PNG (real dashboards are 200 KB and more)
   size=$(wc -c < "$OUT/$TESTID-$1.png")
   (( size >= MIN_BYTES )) || { echo "snapshot $OUT/$TESTID-$1.png is only $size bytes (login page or empty panels?)" >&2; rm -f "$OUT/$TESTID-$1.png"; exit 1; }

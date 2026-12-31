@@ -1,0 +1,7 @@
+# Compose override, added by `RULES=roomy|tight scripts/stack-up.sh`: limiter-service with a rule set for load runs
+services:
+  limiter-service:
+    environment:
+      SPRING_CONFIG_ADDITIONAL_LOCATION: file:/rules.yml
+    volumes:
+      - ${RULES_FILE:?}:/rules.yml:ro
