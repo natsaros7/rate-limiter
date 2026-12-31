@@ -17,7 +17,8 @@ done)
 mkdir "$dir"
 cp "$ROOT/releases/compose.template.yml" "$dir/compose.yml"
 cp "$ROOT/edge/nginx.conf" "$dir/nginx.conf"
+cp "$ROOT/demo-api/nginx.conf" "$dir/demo-api.conf"
 { echo "$versions"
-  printf 'STAGE=\nCOMPOSE_PROFILES=\nEDGE_CONF=./nginx.conf\nOBS_DIR=../../observability\n'
+  printf 'STAGE=\nCOMPOSE_PROFILES=\nEDGE_CONF=./nginx.conf\nDEMO_API_CONF=./demo-api.conf\nOBS_DIR=../../observability\n'
   grep -E '^[A-Z_]+_PORT=' "$ROOT/project.env"; } > "$dir/train.env"
 echo "$dir"

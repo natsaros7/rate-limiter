@@ -31,3 +31,25 @@ management:
 logging:
   pattern:
     level: "%5p [${spring.application.name},%X{traceId:-} %X{spanId:-}]"
+
+limiter:
+  demo-key-count: 10000
+  pro-key-count: 1000
+  rules:
+    - id: search-free
+      path: /api/search
+      plan: FREE
+      limit: 100
+      window: 60s
+      per: KEY_OR_IP
+    - id: search-pro
+      path: /api/search
+      plan: PRO
+      limit: 1000
+      window: 60s
+      per: KEY_OR_IP # a pro client is always a known key, so this counts per key
+    - id: login
+      path: /api/login
+      limit: 10
+      window: 60s
+      per: IP

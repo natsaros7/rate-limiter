@@ -6,8 +6,8 @@ What the delivery and measurement tooling does today, with evidence.
 |---|---|---|
 | [REQ-REL-01] | `stack-up.sh local` builds every service from the working tree and starts the template stack; with a train folder it starts that train's pinned images | `scripts/stack-up.sh:6-14` |
 | [REQ-REL-02] | `stack-down.sh` stops the stack and keeps volumes | `scripts/stack-down.sh:2-5` |
-| [REQ-REL-03] | Service and edge containers have fixed CPU and memory limits, and ports bind to 127.0.0.1 | `releases/compose.template.yml:7-8`, `releases/compose.template.yml:20-25` |
-| [REQ-REL-04] | `smoke.sh` checks routing and the closed paths through the edge | `scripts/smoke.sh:8-17` |
+| [REQ-REL-03] | Service, demo-api and edge containers have fixed CPU and memory limits, and ports bind to 127.0.0.1 | `releases/compose.template.yml:7-8`, `releases/compose.template.yml:24-25`, `releases/compose.template.yml:37-42` |
+| [REQ-REL-04] | `smoke.sh` checks the limits, a hanging and a stopped limiter, and the closed paths through the edge | `scripts/smoke.sh` |
 | [REQ-REL-05] | `obs-check.sh` fails when a scrape target is down, Grafana is unhealthy or the dashboard set differs | `scripts/obs-check.sh:8-22` |
 | [REQ-REL-06] | CI runs the build, the stack smoke test and the observability check on every pull request, and starts any train a pull request adds | `.github/workflows/ci.yml:29`, `.github/workflows/ci.yml:49-52`, `.github/workflows/ci.yml:87-95` |
 | [REQ-REL-07] | A root `pom.xml` change fails the build until each service's marker is updated, so it is not left out of a release | `services/limiter-service/src/test/java/org/poc/ratelimiter/limiter/ParentPomMarkerTest.java`, `services/limiter-service/parent-pom.sha256` |

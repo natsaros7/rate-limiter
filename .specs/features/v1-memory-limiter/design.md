@@ -21,11 +21,11 @@ Base package `org.poc.ratelimiter.limiter`.
 | `domain/FixedWindow` | Pure function `(state or none, rule, now)` to `(new state, Decision)`. State is `count` and `endsAt`. No clock, no Spring [REQ-MEM-01] |
 | `domain/RuleBook` | Finds the rule for a path and plan; checks the whole set at construction [REQ-MEM-03] [REQ-MEM-12] |
 | `application/CheckService` | Implements `port/in/CheckQuota`: rule, then client, then store |
-| `application/ClientResolver` | Known key gives key and plan, anything else gives the IP and the free plan. Known keys: `demo-` plus five digits from 00001 to the configured count; the first `pro-count` are `pro` [REQ-MEM-04] |
+| `application/ClientResolver` | Known key gives key and plan, anything else gives the IP and the free plan. Known keys: `demo-` plus five digits from 00001 to `limiter.demo-key-count`; those numbered up to `limiter.pro-key-count` are `pro`. As shipped, `demo-00001` to `demo-01000` are pro and `demo-01001` to `demo-10000` are free [REQ-MEM-04] |
 | `application/port/out/QuotaStore` | `Decision tryAcquire(Rule, ClientId)`. Throws `QuotaUnavailableException` when it cannot count |
 | `adapter/out/memory/InMemoryQuotaStore` | `ConcurrentHashMap` keyed by rule id and client; `compute` makes read, decide and write one step per key. Time from an injected `InstantSource`. `@Scheduled` sweep every 10 s. When full: sweep once, then throw [REQ-MEM-02] [REQ-MEM-11] |
 | `adapter/in/web/CheckController` | `GET /internal/check`, headers `X-Original-Path`, `X-Client-IP`, `X-Api-Key`. 204, 403, or 500 through the exception handler; a missing or invalid `X-Client-IP` is 400 [REQ-MEM-06] |
-| `config/LimiterProperties` | `@ConfigurationProperties("limiter")`: rules, demo key counts, counter cap, sweep interval (`limiter.sweep-interval`, default 10 s) [REQ-MEM-12]. `@EnableScheduling` sits in this package too: without it the sweep never runs [REQ-MEM-11] |
+| `config/LimiterProperties` | `@ConfigurationProperties("limiter")`: rules, `demo-key-count` (`application.yml` sets 10000), `pro-key-count` (`application.yml` sets 1000), `max-counters` (default 100,000), `sweep-interval` (default 10 s). Startup fails, naming the field, when `demo-key-count` is outside 0 to 99999 or `pro-key-count` is outside 0 to `demo-key-count` [REQ-MEM-12]. `@EnableScheduling` sits in this package too: without it the sweep never runs [REQ-MEM-11] |
 | Metrics | `limiter_decisions_total{rule,result}`, counted in the web adapter [REQ-MEM-13] |
 
 Default rules (`application.yml`):
@@ -41,10 +41,10 @@ Default rules (`application.yml`):
 | Where | What |
 |---|---|
 | `edge/nginx.conf`, one block per route | `auth_request /_check;` then `auth_request_set` for the three headers, `error_page 403 = @limited`, `error_page 500 = @search_open` (search) or `= @login_closed` (login). `proxy_intercept_errors` stays off, so only the check's own 403 and 500 are mapped, not the API's |
-| `/_check` | `internal`; no body sent; `proxy_set_header X-Client-IP $remote_addr`, `X-Original-Path $uri`; connect and read timeout 100 ms; `proxy_next_upstream error` |
+| `/_check` | `internal`; no body sent; `proxy_set_header X-Client-IP $remote_addr`, `X-Original-Path` set to the matched route's path as a literal (`$uri` is decoded, so a `%0D%0A` in it could smuggle in a second check); connect and read timeout 100 ms; `proxy_next_upstream error` |
 | `@limited` | `return 429` with the problem body; `Retry-After`, `RateLimit`, `RateLimit-Policy` from the check, all `always` |
 | Upstreams | `keepalive 64` for limiter and demo-api, as in the shortener: without it the edge runs out of ports |
-| `demo-api/nginx.conf` | `/api/search` and `/api/login` answer 200 with a small JSON body; `/status/<code>` answers 401, 403 or 500 for the smoke test, reached through an edge route that uses the search check |
+| `demo-api/nginx.conf` | `/api/search` and `/api/login` answer 200 with a small JSON body; `/status/<code>` answers 401, 403 or 500 for the smoke test, reached through an edge route with a check of its own path, which no rule covers; it closes when the check fails |
 | `releases/compose.template.yml` | edge 2 CPU / 64 MiB, limiter-service 1 CPU / 512 MiB, demo-api 0.5 CPU / 32 MiB; no Postgres |
 
 ```mermaid

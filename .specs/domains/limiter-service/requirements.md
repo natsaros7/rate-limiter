@@ -1,9 +1,15 @@
 # limiter-service — Requirements (as-built)
 
-What the service does today, with evidence. It has no use case yet: those arrive with `features/v1-memory-limiter`.
+What the service does today, with evidence. The full wording and test names are in `features/v1-memory-limiter/requirements.md`.
 
 | ID | Capability | Evidence |
 |---|---|---|
 | [REQ-LIM-01] | The service starts without any other component and reports health, with liveness and readiness probes | `services/limiter-service/src/main/resources/application.yml:25-29`, `services/limiter-service/src/test/java/org/poc/ratelimiter/limiter/LimiterServiceApplicationIT.java` |
 | [REQ-LIM-02] | It exports HTTP latency histograms and Tomcat thread gauges for Prometheus, tagged with the application name | `services/limiter-service/src/main/resources/application.yml:10-24`, `services/limiter-service/src/test/java/org/poc/ratelimiter/limiter/MetricsIT.java` |
-| [REQ-LIM-03] | Errors are answered as ProblemDetail | `services/limiter-service/src/main/resources/application.yml:4-6`, `scripts/smoke.sh:9-10` |
+| [REQ-LIM-03] | Errors are answered as ProblemDetail | `services/limiter-service/src/main/resources/application.yml:4-6`, `services/limiter-service/src/main/java/org/poc/ratelimiter/limiter/adapter/in/web/CheckExceptionHandler.java` |
+| [REQ-LIM-04] | `GET /internal/check` answers 204 to pass and 403 to refuse, with the `RateLimit` headers, and never 429. A path without a rule passes without them | `services/limiter-service/src/main/java/org/poc/ratelimiter/limiter/adapter/in/web/CheckController.java`, `services/limiter-service/src/test/java/org/poc/ratelimiter/limiter/adapter/in/web/CheckControllerTest.java` |
+| [REQ-LIM-05] | A client gets at most its limit in a window that starts at its first request, also under concurrent requests | `services/limiter-service/src/main/java/org/poc/ratelimiter/limiter/domain/FixedWindow.java`, `services/limiter-service/src/test/java/org/poc/ratelimiter/limiter/domain/FixedWindowPropertyTest.java`, `services/limiter-service/src/test/java/org/poc/ratelimiter/limiter/adapter/out/memory/InMemoryQuotaStoreTest.java` |
+| [REQ-LIM-06] | A known API key counts per key under its plan, anything else per IP address, IPv6 per /64 block. Login always counts per address | `services/limiter-service/src/main/java/org/poc/ratelimiter/limiter/application/ClientResolver.java`, `services/limiter-service/src/main/java/org/poc/ratelimiter/limiter/domain/ClientId.java` |
+| [REQ-LIM-07] | Counters are swept every 10 s and capped at 100,000. At the cap a new client's check answers 500 | `services/limiter-service/src/main/java/org/poc/ratelimiter/limiter/adapter/out/memory/InMemoryQuotaStore.java`, `services/limiter-service/src/test/java/org/poc/ratelimiter/limiter/adapter/in/web/CheckControllerTest.java` |
+| [REQ-LIM-08] | A bad rule or key count stops the service at startup, naming the field | `services/limiter-service/src/main/java/org/poc/ratelimiter/limiter/config/LimiterProperties.java`, `services/limiter-service/src/test/java/org/poc/ratelimiter/limiter/config/LimiterPropertiesTest.java` |
+| [REQ-LIM-09] | `limiter_decisions_total` counts decisions per rule and result, never per client | `services/limiter-service/src/main/java/org/poc/ratelimiter/limiter/adapter/in/web/DecisionMetrics.java`, `services/limiter-service/src/test/java/org/poc/ratelimiter/limiter/MetricsIT.java` |

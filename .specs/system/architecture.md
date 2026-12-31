@@ -1,20 +1,19 @@
 # rate-limiter — Architecture
 
-> Grounded on `e788806` 2026-12-30. Authority: ADRs in [`docs/adr/`](../../docs/adr/), then the design spec
+> Grounded on `7e33632` 2026-12-31. Authority: ADRs in [`docs/adr/`](../../docs/adr/), then the design spec
 > [`docs/superpowers/specs/2026-12-30-rate-limiter-design.md`](../../docs/superpowers/specs/2026-12-30-rate-limiter-design.md). Where this summarises, the source wins.
 
 ## Overview
 
-A public system-design lab: a rate limiter grown in measured stages (`docs/superpowers/specs/2026-12-30-rate-limiter-design.md:159-176`). Only the skeleton is built: a
-Spring Boot service without a use case behind an nginx edge, run with Docker Compose. From v1 on the edge asks limiter-service whether a
-request may pass and forwards it to demo-api (ADR 0002).
+A public system-design lab: a rate limiter grown in measured stages (`docs/superpowers/specs/2026-12-30-rate-limiter-design.md:159-176`). Stage v1 is built, not yet
+measured: the nginx edge asks limiter-service whether a request may pass and forwards it to demo-api (ADR 0002). Run with Docker Compose.
 
 ## Domain map
 
 | Domain | Kind | Responsibility | Spec |
 |---|---|---|---|
-| limiter-service | deployable | Decides per client and rule whether a request may pass (from v1) | [`domains/limiter-service/`](../domains/limiter-service/design.md) |
-| edge | config only (nginx) | The public URL surface, and from v1 the limiter's answer turned into 429, pass or refuse; also demo-api, the API behind it | [`domains/edge/`](../domains/edge/design.md) |
+| limiter-service | deployable | Decides per client and rule whether a request may pass | [`domains/limiter-service/`](../domains/limiter-service/design.md) |
+| edge | config only (nginx) | The public URL surface, and the limiter's answer turned into 429, pass or refuse; also demo-api, the API behind it | [`domains/edge/`](../domains/edge/design.md) |
 | releases | delivery and measurement | Trains, compose stack, observability, load suite, scripts, CI | [`domains/releases/`](../domains/releases/design.md) |
 
 Repo-wide build files belong to no domain: `pom.xml`, `.mvn/`, `mvnw`, `.sdkmanrc`, `project.env`.
@@ -24,7 +23,8 @@ Repo-wide build files belong to no domain: `pom.xml`, `.mvn/`, `mvnw`, `.sdkmanr
 ```mermaid
 flowchart LR
   client([client]) -- HTTP --> edge["edge (nginx)"]
-  edge -- "HTTP/1.1 keepalive" --> lim["limiter-service"]
+  edge -- "1. may this pass? HTTP/1.1 keepalive" --> lim["limiter-service"]
+  edge -- "2. HTTP/1.1 keepalive" --> api["demo-api (nginx)"]
   subgraph obs["compose profile: observability"]
     prom[Prometheus] --> graf[Grafana]
     cadv[cAdvisor]
@@ -39,8 +39,9 @@ flowchart LR
 
 | Component | Path | Stack | Key deps | Ports / endpoints |
 |---|---|---|---|---|
-| limiter-service 0.0.0 (unreleased) | `services/limiter-service/` | Java 25, Spring Boot 4.2 (webmvc, validation, actuator), Micrometer Prometheus | none | 8080 in the compose network; `/actuator/health`, `/actuator/prometheus` |
-| edge | `edge/nginx.conf`, copied per train | nginx 1.31 alpine-slim | limiter-service | listens 80; published 127.0.0.1:8083 (`project.env:4`) |
+| limiter-service 0.0.0 (unreleased) | `services/limiter-service/` | Java 25, Spring Boot 4.2 (webmvc, validation, actuator), Micrometer Prometheus | none | 8080 in the compose network; `/internal/check`, `/actuator/health`, `/actuator/prometheus` |
+| edge | `edge/nginx.conf`, copied per train | nginx 1.31 alpine-slim | limiter-service, demo-api | listens 80; published 127.0.0.1:8083 (`project.env:4`) |
+| demo-api | `demo-api/nginx.conf`, copied per train | nginx 1.31 alpine-slim, fixed answers | none | 80 in the compose network |
 | prometheus | `observability/prometheus.yml` | Prometheus 3 | limiter-service, cadvisor | 127.0.0.1:9093 |
 | grafana | `observability/grafana/` | Grafana 13, anonymous viewer | prometheus | 127.0.0.1:3003; dashboards `overview`, `jvm`, `k6` |
 | cadvisor | `releases/compose.template.yml` | cAdvisor (digest-pinned) | Docker host | 8080 in the compose network |
