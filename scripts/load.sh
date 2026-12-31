@@ -23,7 +23,6 @@ RESULTS=$ROOT/load/results
 TESTID=$TEST-$(date -u +%Y%m%d-%H%M%S)
 NOTE=${NOTE:-}
 mkdir -p "$RESULTS" "$IMG"
-[[ -z ${BASELINE:-} || ( $BASELINE == "$TEST"-* && -s $RESULTS/$BASELINE.json ) ]] || { echo "BASELINE must be an earlier $TEST run with its summary in $RESULTS, got: $BASELINE" >&2; exit 2; }
 
 compose() { docker compose -p "$PROJECT" "$@"; }
 compose ps -q edge | grep -q . || { echo "stack is not up: run scripts/stack-up.sh local first" >&2; exit 1; }
@@ -36,7 +35,19 @@ JVMS=$(services)
 mounted() { docker inspect -f '{{range .Mounts}}{{.Source}}{{"\n"}}{{end}}' "$PROJECT-$1" | grep -oE "$2" || true; }
 RULE_SET=$(mounted limiter-service-1 'rules-[a-z]+\.yml$' | sed -E 's/rules-(.*)\.yml/\1/'); RULE_SET=${RULE_SET:-released}
 INSTANCES=$(grep -c '^limiter-service-' <<<"$SUT" || true)
-CHECK=on; [[ -n $(mounted edge-1 'no-check\.conf$') ]] && { CHECK=off; INSTANCES=0; }
+CHECK=on; [[ -n $(mounted edge-1 'no-check\.conf$') ]] && { CHECK=off; INSTANCES='n/a (never asked)'; }
+TRAIN=$(docker inspect "$PROJECT-edge-1" --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}')
+TRAIN=${TRAIN%%,*} # the first file; the overrides of load/ come after it
+case $TRAIN in *compose.template.yml) DIRTY=$(git -C "$ROOT" status --porcelain -- . ':!docs/load'); TRAIN="local @ $(git -C "$ROOT" rev-parse --short HEAD)${DIRTY:+-dirty}" ;; *) TRAIN=$(basename "$(dirname "$TRAIN")") ;; esac
+# what a later run needs to know before it compares itself with this one
+SETUP="rate ${TARGET_RPS:-500}, scale ${K6_SCALE:-1}, k6 $K6_IMAGE on $K6_CPUS CPU, train $TRAIN"
+if [[ -n ${BASELINE:-} ]]; then
+  [[ $CHECK == on && $BASELINE == "$TEST"-* ]] || fail "BASELINE compares a $TEST run with the check on against an earlier $TEST run with it off"
+  # refusals skip demo-api and are fast, so any other rule set would hide the cost
+  [[ $RULE_SET == roomy && $INSTANCES == 1 ]] || fail "a run against a baseline needs RULES=roomy and one instance, found $RULE_SET and $INSTANCES"
+  [[ $(cat "$RESULTS/$BASELINE.meta" 2>/dev/null) == "valid, check off, $SETUP" ]] \
+    || fail "$BASELINE cannot be the baseline: needed 'valid, check off, $SETUP', found '$(cat "$RESULTS/$BASELINE.meta" 2>/dev/null || echo nothing)'"
+fi
 OBS=0; curl -sf --max-time 3 "$PROM/-/ready" >/dev/null && OBS=1
 [[ $OBS == 1 ]] || echo "WARN: Prometheus not reachable, run has no metrics or screenshots" >&2
 
@@ -66,6 +77,8 @@ limiter_allowed() {
 
 BEFORE=$(restarts)
 ALLOWED_BEFORE=$(limiter_allowed)
+# a window opened before the run would add its rest to a client's count, and look like an overshoot
+[[ $TEST != tight || $ALLOWED_BEFORE == 0 ]] || fail "the limiter has let $ALLOWED_BEFORE requests through already: restart the stack before a tight run"
 START=$(date +%s)
 echo "== $TESTID (k6 $K6_IMAGE, $K6_CPUS cpu, 2 GiB)"
 K6_RC=0
@@ -73,7 +86,7 @@ docker run --name "k6-$TESTID" --cpus "$K6_CPUS" --memory 2g -e GOMEMLIMIT=1500M
   -v "$ROOT/load:/load:ro" \
   -e BASE_URL=http://edge:80 -e TEST="$TEST" -e K6_SCALE="${K6_SCALE:-1}" -e TARGET_RPS="${TARGET_RPS:-500}" \
   -e KNEE_STAT="$KNEE_STAT" -e KNEE_MS="$KNEE_MS" \
-  -e K6_PROMETHEUS_RW_SERVER_URL=http://prometheus:9090/api/v1/write -e K6_PROMETHEUS_RW_TREND_AS_NATIVE_HISTOGRAM=true \
+  -e K6_PROMETHEUS_RW_SERVER_URL=http://prometheus:9090/api/v1/write -e K6_FEATURES=native-histograms \
   "$K6_IMAGE" run --quiet ${K6_OUT[@]+"${K6_OUT[@]}"} --tag "testid=$TESTID" \
   --summary-export /tmp/summary.json "/load/$SCRIPT" || K6_RC=$?
 # copied out, not written to a mount: Colima can mount the home folder read-only
@@ -133,6 +146,8 @@ if [[ $DROPPED_PRE == n/a ]]; then
   [[ $OBS == 1 && $(q "count(k6_http_reqs_total{testid=\"$TESTID\"})" "$VAL_END") == n/a ]] && UNVERIFIED+=("no k6 series for this testid in Prometheus (remote-write failed?)")
   DROPPED_PRE=0
 fi
+# without them there is no knee to find, which must not read as "stayed fast"
+[[ $OBS == 1 && $(q "count(k6_http_req_duration_seconds{testid=\"$TESTID\"})" "$VAL_END") == n/a ]] && UNVERIFIED+=("no k6 latency histograms in Prometheus")
 [[ $MIN_IDLE == n/a ]] && UNVERIFIED+=("no Colima VM idle samples (colima ssh top failed)")
 awk -v d="$DROPPED_PRE" 'BEGIN{exit !(d>0)}' && REASONS+=("k6 dropped $(num "$DROPPED_PRE") iterations before the knee")
 [[ $MIN_IDLE != n/a ]] && awk -v i="$MIN_IDLE" 'BEGIN{exit !(i<15)}' && REASONS+=("Colima VM idle fell to ${MIN_IDLE}% (< 15%) before the knee")
@@ -145,7 +160,11 @@ DROP=$(sj '.metrics.dropped_iterations.count // 0')
 count() { sj ".metrics.$1.count // 0"; }
 LET_THROUGH=$(count let_through); REFUSED=$(count refused); UNCHECKED=$(count unchecked)
 ALLOWED=n/a; [[ $ALLOWED_BEFORE$ALLOWED_AFTER =~ ^[0-9]+$ ]] && ALLOWED=$((ALLOWED_AFTER-ALLOWED_BEFORE))
+# the edge lets a search pass when its check fails. Past the knee of a ramp that is expected; in a cost run it hides the cost
+[[ $TEST == load && $CHECK == on && $UNCHECKED != 0 ]] && UNVERIFIED+=("$UNCHECKED requests passed without a check, so the latency leaves theirs out")
+[[ $CHECK == off && $UNCHECKED != "$LET_THROUGH" ]] && REASONS+=("the edge still asked the limiter")
 if [[ $TEST == tight ]]; then
+  [[ ${K6_SCALE:-1} == 1 ]] || UNVERIFIED+=("K6_SCALE=$K6_SCALE is too short to reach the limits")
   jq -e .worst "$RESULTS/$TESTID-overshoot.json" >/dev/null 2>&1 || UNVERIFIED+=("no overshoot result")
   # otherwise the count of one of the two is wrong, and nobody knows whose
   [[ $ALLOWED == "$LET_THROUGH" ]] || REASONS+=("k6 saw $LET_THROUGH requests let through, the limiter counted $ALLOWED")
@@ -153,6 +172,7 @@ fi
 if (( ${#REASONS[@]} )); then VERDICT="INVALID: $(IFS=';'; echo "${REASONS[*]}")"
 elif (( ${#UNVERIFIED[@]} )); then VERDICT="UNVERIFIED: $(IFS=';'; echo "${UNVERIFIED[*]}")"
 else VERDICT="valid"; fi
+echo "${VERDICT%%:*}, check $CHECK, $SETUP" > "$RESULTS/$TESTID.meta"
 
 # --- screenshots (a failure must not lose the journal entry) ---
 SNAP="**Screenshots:** [overview](img/$TESTID-overview.png), [k6](img/$TESTID-k6.png)"
@@ -193,16 +213,13 @@ first_reached() {
     (( m > 0 )) && first "$c memory at 94% of its limit" "$(mem "$c")" "$(awk -v m="$m" 'BEGIN{printf "%d", m*0.94}')"
   done
   for c in $JVMS; do
-    first "$c Tomcat busy threads at 180 of 200" "tomcat_threads_busy_threads{application=\"$c\"}" 180
+    first "$c Tomcat busy threads at 180 of 200" "max(tomcat_threads_busy_threads{application=\"$c\"})" 180
   done
   first "k6 dropped iterations above 0" "max(k6_dropped_iterations_total{testid=\"$TESTID\"})" 1; }
 share() { awk -v r="$1" -v l="$LET_THROUGH" 'BEGIN {if (r+l > 0) printf "%.2f", 100*r/(r+l); else print "n/a"}'; }
 added() { jq -rn --arg m "$1" --slurpfile a "$RESULTS/$BASELINE.json" --slurpfile b "$RESULTS/$TESTID.json" \
   '($b[0].metrics.http_req_duration[$m] - $a[0].metrics.http_req_duration[$m]) * 100 | round / 100 | if . >= 0 then "+\(.)" else tostring end' 2>/dev/null || echo n/a; }
 ERR=$(sj '.metrics.http_req_failed.value // .metrics.http_req_failed.rate')
-TRAIN=$(docker inspect "$PROJECT-edge-1" --format '{{index .Config.Labels "com.docker.compose.project.config_files"}}')
-TRAIN=${TRAIN%%,*} # the first file; the overrides of load/ come after it
-case $TRAIN in *compose.template.yml) DIRTY=$(git -C "$ROOT" status --porcelain -- . ':!docs/load'); TRAIN="local @ $(git -C "$ROOT" rev-parse --short HEAD)${DIRTY:+-dirty}" ;; *) TRAIN=$(basename "$(dirname "$TRAIN")") ;; esac
 {
 cat <<ENTRY
 
@@ -224,12 +241,12 @@ fi
 [[ -n $NOTE ]] && echo "- **Note:** $NOTE"
 if [[ $OBS == 1 ]]; then
 cat <<ENTRY
-- **Evidence at $([[ $KNEE == none ]] && echo "the peak rate (no knee: $KNEE_STAT stayed under $KNEE_MS ms)" || echo "the knee (first $KNEE_STAT over $KNEE_MS ms or 100 failed requests; 10 s earlier if a container restarted)"), $(date -u -r "$T" '+%H:%M:%S') UTC, 30 s rates:**
+- **Evidence at $([[ $KNEE == none ]] && echo "the peak rate (no knee: $KNEE_STAT stayed under $KNEE_MS ms)" || echo "the knee (first $KNEE_STAT over $KNEE_MS ms or 100 failed requests; 10 s earlier if a container restarted)"), $(date -u -r "$T" '+%H:%M:%S') UTC, 30 s rates, latency over 15 s:**
   - achieved $(at "$RATE") req/s, target $(at "max(k6_target_rps{testid=\"$TESTID\"})"); k6 $(latency)
 
 $(container_table)
 
-$(for c in $JVMS; do echo "  - $c: Tomcat busy $(at "tomcat_threads_busy_threads{application=\"$c\"}"), peak $(peak "tomcat_threads_busy_threads{application=\"$c\"}")"; done)
+$(for c in $JVMS; do echo "  - $c: Tomcat busy $(at "max(tomcat_threads_busy_threads{application=\"$c\"})"), peak $(peak "max(tomcat_threads_busy_threads{application=\"$c\"})")"; done)
   - edge log lines \`Address not available\` (source ports exhausted): $(docker logs "$PROJECT-edge-1" --since "$START" 2>&1 | grep -c 'Address not available' || true)
   - **first reached** (5 s resolution):
 $(first_reached)

@@ -20,6 +20,7 @@ check_off() {
   export EDGE_CONF=$ROOT/load/results/no-check.conf
   mkdir -p "$(dirname "$EDGE_CONF")"
   sed '/^ *auth_request \/_check;/d' "$1" > "$EDGE_CONF"
+  if grep -E '^[[:space:]]*auth_request[[:space:]]' "$EDGE_CONF"; then fail "the check is still in $EDGE_CONF"; fi
 }
 case ${1:?usage: stack-up.sh <train-dir|local>} in
   local)

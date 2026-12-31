@@ -439,7 +439,7 @@
         {
           "refId": "B",
           "expr": "process_cpu_usage{application=\"limiter-service\"}",
-          "legendFormat": "JVM CPU, share of host CPUs (right axis)",
+          "legendFormat": "JVM CPU, share of host CPUs (right axis) {{instance}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -554,7 +554,7 @@
         {
           "refId": "A",
           "expr": "tomcat_threads_busy_threads{application=\"limiter-service\"}",
-          "legendFormat": "busy",
+          "legendFormat": "busy {{instance}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -621,8 +621,8 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum by (id) (jvm_memory_used_bytes{application=\"limiter-service\",area=\"heap\"})",
-          "legendFormat": "{{id}}",
+          "expr": "sum by (instance,id) (jvm_memory_used_bytes{application=\"limiter-service\",area=\"heap\"})",
+          "legendFormat": "{{id}} {{instance}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
@@ -630,8 +630,8 @@
         },
         {
           "refId": "B",
-          "expr": "sum(jvm_memory_max_bytes{application=\"limiter-service\",area=\"heap\"})",
-          "legendFormat": "max",
+          "expr": "sum by (instance) (jvm_memory_max_bytes{application=\"limiter-service\",area=\"heap\"})",
+          "legendFormat": "max {{instance}}",
           "datasource": {
             "type": "prometheus",
             "uid": "prometheus"
