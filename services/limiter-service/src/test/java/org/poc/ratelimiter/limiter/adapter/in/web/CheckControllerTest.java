@@ -107,7 +107,7 @@ class CheckControllerTest {
     }
 
     @Test
-    void should_answer403WithLimitHeaders_when_limitReached() throws Exception {
+    void should_answer403_when_limitReached() throws Exception {
         useCheck(answering(new Decision(false, 0, Duration.ofSeconds(12))));
 
         mvc.perform(get("/internal/check").header("X-Original-Path", "/api/login").header("X-Client-IP", IP))
